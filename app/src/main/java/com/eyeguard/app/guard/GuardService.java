@@ -146,6 +146,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screenReceiver, f);
         screenOn = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
+        startCoverSensors();
         updateCamera();
     }
 
@@ -164,6 +165,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         main.removeCallbacksAndMessages(null);
         if (camera != null) camera.stop();
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
+        if (sensors != null) try { sensors.unregisterListener(coverSensors); } catch (Exception ignored) {}
         hideOverlay();
         if (tts != null) try { tts.shutdown(); } catch (Exception ignored) {}
         if (store != null) store.stats.flush();
@@ -353,8 +355,51 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         } catch (Exception ignored) {}
     }
 
-    /** True when the picture is nearly uniform: finger, tape or sticker on the lens, or camera switched off. */
+    // ------------------------------------------------------------------ covered camera vs dark room
+    // A black camera picture alone cannot tell "lens covered" from "dark room", so the covered check
+    // also asks the phone's own sensors, which sit next to the front camera:
+    //  - proximity sensor says something is right on top of it (finger, hand, palm), or
+    //  - the light sensor says the room is lit while the camera sees black (tape or sticker on the lens).
+    // In a dark room the light sensor reads dark and the proximity sensor reads far: not covered.
+    private android.hardware.SensorManager sensors;
+    private boolean hasProx, hasLight;
+    private volatile boolean proxNear;
+    private volatile float lux = -1;
+    private long brightAt;
+
+    private final android.hardware.SensorEventListener coverSensors = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+            if (e.sensor.getType() == android.hardware.Sensor.TYPE_PROXIMITY)
+                proxNear = e.values[0] < Math.min(3f, e.sensor.getMaximumRange() * 0.5f);
+            else if (e.sensor.getType() == android.hardware.Sensor.TYPE_LIGHT) lux = e.values[0];
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) {}
+    };
+
+    private void startCoverSensors() {
+        try {
+            sensors = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            android.hardware.Sensor p = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY);
+            android.hardware.Sensor l = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT);
+            if (p != null) hasProx = sensors.registerListener(coverSensors, p, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+            if (l != null) hasLight = sensors.registerListener(coverSensors, l, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        } catch (Exception ignored) {}
+    }
+
+    /** True when the camera is really blocked, not just in a dark room. */
     private boolean isCovered(YuvSource f) {
+        boolean blank = isBlank(f);
+        long now = SystemClock.elapsedRealtime();
+        if (lastMean >= 45) brightAt = now;
+        if (!blank) return false;
+        if (hasProx && proxNear) return true;                 // something pressed over the top of the phone
+        if (hasLight && lux >= 0) return lux >= 20;           // room is lit but the camera sees nothing
+        if (hasProx) return false;                            // no light sensor: trust the proximity sensor only
+        return state == COVERED || now - brightAt < 1500;     // no sensors: only a sudden switch from a clear picture
+    }
+
+    /** True when the picture is nearly uniform: finger, tape or sticker on the lens, a dark room, or camera off. */
+    private boolean isBlank(YuvSource f) {
         int w = f.width(), h = f.height();
         double sum = 0, sq = 0;
         int n = 0;
