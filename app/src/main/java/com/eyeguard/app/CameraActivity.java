@@ -1,0 +1,353 @@
+package com.eyeguard.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import com.eyeguard.app.camera.FrontCamera;
+import com.eyeguard.app.camera.YuvSource;
+import com.eyeguard.app.data.Distance;
+import com.eyeguard.app.data.Person;
+import com.eyeguard.app.data.Store;
+import com.eyeguard.app.guard.GuardService;
+import com.eyeguard.app.guard.ProximityJudge;
+import com.eyeguard.app.vision.Face;
+import com.eyeguard.app.vision.FaceEmbedder;
+import com.eyeguard.app.vision.FaceEngine;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/** Live camera screen used to scan a face, calibrate distance, or test the distance reading. */
+public final class CameraActivity extends Activity implements FrontCamera.Listener {
+    public static final int MODE_TEST = 0, MODE_ENROLL = 1, MODE_CALIBRATE = 2;
+    private static final int ENROLL_TARGET = 12;
+
+    private int mode;
+    private Store st;
+    private Person person;
+    private FrontCamera cam;
+    private FaceEngine eng;
+    private final ProximityJudge judge = new ProximityJudge();
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private FrameView frameView;
+    private TextView info, big;
+    private ProgressBar bar;
+    private Button action;
+
+    // enrolment / calibration state (camera thread)
+    private final List<float[]> newFaces = new ArrayList<>();
+    private final List<Float> eyeAngles = new ArrayList<>(), faceAngles = new ArrayList<>();
+    private volatile boolean measuring;
+    private long measureStart;
+    private float calibFt = 1.0f;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        st = Store.get(this);
+        mode = getIntent().getIntExtra("mode", MODE_TEST);
+        person = st.find(getIntent().getStringExtra("id"));
+        if (mode != MODE_TEST && person == null) { finish(); return; }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.BLACK);
+        frameView = new FrameView(this);
+        root.addView(frameView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Ui.BG);
+        int p = Ui.dp(this, 16);
+        panel.setPadding(p, p, p, p);
+        root.addView(panel);
+        big = Ui.text(this, panel, "", 20, Ui.INK, true);
+        info = Ui.note(this, panel, "");
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setVisibility(View.GONE);
+        panel.addView(bar);
+        action = Ui.button(this, panel, "", true, v -> onAction());
+        setContentView(root);
+        getWindow().setStatusBarColor(Color.BLACK);
+
+        if (mode == MODE_TEST) {
+            big.setText("Distance test");
+            info.setText("Hold the phone like normal. Each face shows its name, distance and safe limit.");
+            action.setText("Done");
+        } else if (mode == MODE_ENROLL) {
+            big.setText("Scan " + person.name + "'s face");
+            info.setText("Only " + person.name + " in view. Look at the screen and slowly turn the head a little left, right, up and down.");
+            action.setText("Start scan");
+        } else {
+            big.setText("Calibrate " + person.name);
+            setCalibInfo();
+            action.setText("I'm holding it at " + Ui.ft(calibFt) + " ft — measure");
+        }
+        cam = new FrontCamera(this, this);
+        try {
+            eng = FaceEngine.get(n -> getAssets().open(n));
+        } catch (Exception e) {
+            info.setText("Model files are missing from the app.");
+        }
+    }
+
+    private void setCalibInfo() {
+        info.setText("1. Measure " + Ui.ft(calibFt) + " ft (" + Math.round(calibFt * 30.48f) + " cm) from " + person.name
+                + "'s eyes to the phone screen with a tape or ruler.\n2. Hold the phone there, looking straight at the screen.\n3. Tap the button and stay still for 3 seconds.\n"
+                + "Tap here to use a different distance.");
+        info.setOnClickListener(v -> Ui.askNumber(this, "Distance you will hold the phone (ft)", "e.g. 1 or 1.5", calibFt, x -> {
+            calibFt = Math.max(0.5f, Math.min(4f, x));
+            setCalibInfo();
+            action.setText("I'm holding it at " + Ui.ft(calibFt) + " ft — measure");
+        }));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+            return;
+        }
+        GuardService.send(this, GuardService.ACTION_PAUSE);
+        h.postDelayed(() -> { if (cam != null && eng != null) { cam.intervalMs = 120; cam.start(); } }, 250);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int c, String[] p, int[] r) {
+        if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) onResume(); else finish();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        h.removeCallbacksAndMessages(null);
+        if (cam != null) cam.stop();
+        GuardService.send(this, GuardService.ACTION_RESUME);
+    }
+
+    private void onAction() {
+        if (mode == MODE_TEST) { finish(); return; }
+        if (measuring) return;
+        synchronized (newFaces) {
+            newFaces.clear(); eyeAngles.clear(); faceAngles.clear();
+        }
+        measureStart = SystemClock.elapsedRealtime();
+        measuring = true;
+        bar.setVisibility(View.VISIBLE);
+        bar.setProgress(0);
+        action.setEnabled(false);
+        action.setText(mode == MODE_ENROLL ? "Scanning…" : "Measuring… hold still");
+    }
+
+    @Override
+    public void onCameraLost(String why) {
+        runOnUiThread(() -> info.setText("Camera: " + why + " — retrying…"));
+        h.postDelayed(() -> { if (!isFinishing() && cam != null) cam.start(); }, 800);
+    }
+
+    @Override
+    public void onFrame(YuvSource frame, FrontCamera c) {
+        long now = SystemClock.elapsedRealtime();
+        List<Face> faces = eng.detect(frame, true);
+        final int pw = 240, ph = Math.round(240f * frame.height() / frame.width());
+        final int[] px = frame.previewPixels(pw, ph);
+        final float sx = (float) pw / frame.width();
+        final int fw = frame.width();
+        final List<FrameView.Box> boxes = new ArrayList<>();
+        String status = null;
+
+        if (mode == MODE_TEST) {
+            ProximityJudge.Result r = judge.judge(faces, frame, c.focalPx, st, eng, now);
+            for (ProximityJudge.Seen s : r.seen) {
+                String lbl = s.label + "  " + Ui.ft(s.feet) + " ft" + (s.ignored ? (s.facing ? "" : " (not facing)") : " / limit " + Ui.ft(s.limit));
+                boxes.add(box(s.face, fw, sx, lbl, s.tooClose ? Color.RED : (s.ignored ? Color.GRAY : 0xFF00E5A8)));
+            }
+            status = r.seen.isEmpty() ? "No face" : (r.tooClose ? "TOO CLOSE — screen would go dark" : "OK — safe distance");
+        } else {
+            Face best = null;
+            for (Face f : faces) if (best == null || f.width() > best.width()) best = f;
+            if (best != null) {
+                float ft = Distance.feet(best, c.focalPx, mode == MODE_CALIBRATE ? null : person);
+                boxes.add(box(best, fw, sx, Ui.ft(ft) + " ft", 0xFF00E5A8));
+            }
+            if (faces.size() > 1) status = "More than one face — only " + person.name + " please";
+            else if (best == null) status = "Looking for a face…";
+            if (measuring && best != null && faces.size() == 1 && best.score > 0.75f) {
+                if (mode == MODE_ENROLL) collectEnroll(frame, best);
+                else collectCalib(frame, best, c.focalPx);
+            }
+            if (measuring) finishIfDone(now);
+        }
+        final String stx = status;
+        runOnUiThread(() -> {
+            frameView.set(px, pw, ph, boxes);
+            if (stx != null && !measuring) big.setText(stx);
+        });
+    }
+
+    private void collectEnroll(YuvSource frame, Face f) {
+        if (!f.eyesFacing()) return;
+        float[] e = eng.embed(frame, f);
+        synchronized (newFaces) {
+            for (float[] o : newFaces) if (FaceEmbedder.cosine(o, e) > 0.96f) return; // too similar, skip
+            newFaces.add(e);
+        }
+    }
+
+    private void collectCalib(YuvSource frame, Face f, float focal) {
+        float b = f.noseBalance();
+        if (b < 0.38f || b > 0.62f) return; // need a straight-on look
+        synchronized (newFaces) {
+            eyeAngles.add(Distance.eyeAngle(f, focal));
+            faceAngles.add(Distance.faceAngle(f, focal));
+            if (newFaces.size() < 4 && eyeAngles.size() % 3 == 0) newFaces.add(eng.embed(frame, f));
+        }
+    }
+
+    private void finishIfDone(long now) {
+        long el = now - measureStart;
+        int got;
+        synchronized (newFaces) { got = mode == MODE_ENROLL ? newFaces.size() : eyeAngles.size(); }
+        final int prog = mode == MODE_ENROLL ? Math.max(got * 100 / ENROLL_TARGET, (int) (el / 120)) : (int) Math.min(100, el / 30);
+        runOnUiThread(() -> bar.setProgress(Math.min(100, prog)));
+        boolean done = mode == MODE_ENROLL ? (got >= ENROLL_TARGET || el > 12000) : el > 3000;
+        if (!done) return;
+        measuring = false;
+        final String msg;
+        boolean ok;
+        synchronized (newFaces) {
+            if (mode == MODE_ENROLL) {
+                ok = newFaces.size() >= 3;
+                if (ok) {
+                    person.faces.addAll(newFaces);
+                    while (person.faces.size() > Store.MAX_FACES) person.faces.remove(0);
+                    st.save();
+                }
+                msg = ok ? "Saved " + newFaces.size() + " face samples for " + person.name + " ✓"
+                        : "Not enough clear views. Use good light, face the screen, and try again.";
+            } else {
+                ok = eyeAngles.size() >= 8;
+                if (ok) {
+                    float ea = median(eyeAngles), fa = median(faceAngles);
+                    float kEye = calibFt * ea, kFace = calibFt * fa;
+                    float eyeMm = kEye * 304.8f;
+                    if (eyeMm < 38 || eyeMm > 85) {
+                        ok = false;
+                        msg = String.format(Locale.US, "That measured an eye spacing of %.0f mm, which is not realistic. Check the distance and try again.", eyeMm);
+                    } else {
+                        person.kEye = kEye;
+                        person.kFace = kFace;
+                        person.faces.addAll(newFaces);
+                        while (person.faces.size() > Store.MAX_FACES) person.faces.remove(0);
+                        st.save();
+                        msg = String.format(Locale.US, "Calibrated ✓  (eye spacing about %.0f mm). Distances for %s are now personal.", eyeMm, person.name);
+                    }
+                } else {
+                    msg = "Couldn't see the face straight-on long enough. Look straight at the screen and try again.";
+                }
+            }
+        }
+        final boolean success = ok;
+        runOnUiThread(() -> {
+            big.setText(success ? "Done" : "Try again");
+            info.setText(msg);
+            info.setOnClickListener(null);
+            bar.setVisibility(View.GONE);
+            action.setEnabled(true);
+            if (success) { action.setText("Finish"); action.setOnClickListener(v -> finish()); }
+            else action.setText(mode == MODE_ENROLL ? "Start scan" : "Measure again");
+        });
+    }
+
+    private static float median(List<Float> v) {
+        float[] a = new float[v.size()];
+        for (int i = 0; i < a.length; i++) a[i] = v.get(i);
+        Arrays.sort(a);
+        return a[a.length / 2];
+    }
+
+    private static FrameView.Box box(Face f, int fw, float s, String label, int color) {
+        FrameView.Box b = new FrameView.Box();
+        // preview is mirrored like a selfie
+        b.r = new RectF((fw - f.x1) * s, f.y0 * s, (fw - f.x0) * s, f.y1 * s);
+        b.eyes = new float[]{(fw - f.kp[0]) * s, f.kp[1] * s, (fw - f.kp[2]) * s, f.kp[3] * s};
+        b.label = label;
+        b.color = color;
+        return b;
+    }
+
+    /** Draws the small camera picture with face boxes and labels. */
+    static final class FrameView extends View {
+        static final class Box { RectF r; float[] eyes; String label; int color; }
+        private Bitmap bmp;
+        private List<Box> boxes = new ArrayList<>();
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG), bg = new Paint();
+
+        FrameView(Context c) {
+            super(c);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Ui.dp(c, 3));
+            text.setTextSize(Ui.dp(c, 16));
+            text.setColor(Color.WHITE);
+            text.setFakeBoldText(true);
+            bg.setColor(0xAA000000);
+        }
+
+        void set(int[] px, int w, int h, List<Box> b) {
+            if (bmp == null || bmp.getWidth() != w || bmp.getHeight() != h) bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            bmp.setPixels(px, 0, w, 0, 0, w, h);
+            boxes = b;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            if (bmp == null) {
+                text.setTextAlign(Paint.Align.CENTER);
+                c.drawText("Starting camera…", getWidth() / 2f, getHeight() / 2f, text);
+                text.setTextAlign(Paint.Align.LEFT);
+                return;
+            }
+            float s = Math.min((float) getWidth() / bmp.getWidth(), (float) getHeight() / bmp.getHeight());
+            float ox = (getWidth() - bmp.getWidth() * s) / 2, oy = (getHeight() - bmp.getHeight() * s) / 2;
+            c.save();
+            c.translate(ox, oy);
+            c.scale(s, s);
+            c.drawBitmap(bmp, 0, 0, null);
+            c.restore();
+            for (Box b : boxes) {
+                paint.setColor(b.color);
+                RectF r = new RectF(ox + b.r.left * s, oy + b.r.top * s, ox + b.r.right * s, oy + b.r.bottom * s);
+                c.drawRoundRect(r, 16, 16, paint);
+                for (int k = 0; k < 2; k++) c.drawCircle(ox + b.eyes[2 * k] * s, oy + b.eyes[2 * k + 1] * s, 6, paint);
+                float tw = text.measureText(b.label);
+                float ty = Math.max(text.getTextSize() + 8, r.top - 10);
+                c.drawRect(r.left - 6, ty - text.getTextSize() - 4, r.left + tw + 6, ty + 8, bg);
+                c.drawText(b.label, r.left, ty, text);
+            }
+        }
+    }
+}
