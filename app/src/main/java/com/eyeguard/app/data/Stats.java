@@ -1,0 +1,77 @@
+package com.eyeguard.app.data;
+
+import android.content.SharedPreferences;
+
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** Today's numbers per person ("_everyone" for unknown faces): times too close, seconds blocked, seconds watching. */
+public final class Stats {
+    public static final String EVERYONE = "_everyone";
+    private final SharedPreferences sp;
+    private String day;
+    private final Map<String, long[]> today = new HashMap<>();
+    private long lastFlush;
+
+    Stats(SharedPreferences sp) {
+        this.sp = sp;
+        load();
+    }
+
+    private static String dayKey() { return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()); }
+
+    private synchronized void load() {
+        day = dayKey();
+        today.clear();
+        try {
+            JSONObject o = new JSONObject(sp.getString("stats_" + day, "{}"));
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
+                String k = it.next();
+                org.json.JSONArray a = o.getJSONArray(k);
+                today.put(k, new long[]{a.getLong(0), a.getLong(1), a.getLong(2)});
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private long[] row(String id) {
+        if (!dayKey().equals(day)) { flush(); load(); }
+        long[] r = today.get(id);
+        if (r == null) { r = new long[3]; today.put(id, r); }
+        return r;
+    }
+
+    public synchronized void tooClose(String id) { row(id)[0]++; maybeFlush(); }
+    public synchronized void blockedMs(String id, long ms) { row(id)[1] += ms; maybeFlush(); }
+    public synchronized void watchingMs(String id, long ms) { row(id)[2] += ms; maybeFlush(); }
+
+    /** {times too close, ms blocked, ms watching} for today. */
+    public synchronized long[] get(String id) { return row(id).clone(); }
+
+    private void maybeFlush() {
+        long now = System.currentTimeMillis();
+        if (now - lastFlush > 30000) flush();
+    }
+
+    public synchronized void flush() {
+        lastFlush = System.currentTimeMillis();
+        try {
+            JSONObject o = new JSONObject();
+            for (Map.Entry<String, long[]> e : today.entrySet()) {
+                org.json.JSONArray a = new org.json.JSONArray();
+                for (long v : e.getValue()) a.put(v);
+                o.put(e.getKey(), a);
+            }
+            sp.edit().putString("stats_" + day, o.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static String minutes(long ms) {
+        long m = ms / 60000;
+        return m >= 60 ? (m / 60) + " h " + (m % 60) + " min" : m + " min";
+    }
+}

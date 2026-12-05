@@ -3,6 +3,8 @@ package com.eyeguard.app.vision;
 /** One detected face in upright image pixels. Keypoints: 0 right eye, 1 left eye, 2 nose, 3 mouth, 4 right ear, 5 left ear. */
 public final class Face {
     public float x0, y0, x1, y1, score;
+    /** Eye and mouth points are reliable (normal face shape, right way up). */
+    public boolean trusted = true;
     public final float[] kp = new float[12];
 
     public float width() { return x1 - x0; }
@@ -12,6 +14,29 @@ public final class Face {
     /** Pixel distance between the two eye centres. */
     public float eyeDistance() {
         return (float) Math.hypot(kp[2] - kp[0], kp[3] - kp[1]);
+    }
+
+    /** Pixel distance from the middle of the eyes down to the mouth (does not shrink when the head turns sideways). */
+    public float eyeMouth() {
+        return (float) Math.hypot(kp[6] - (kp[0] + kp[2]) / 2, kp[7] - (kp[1] + kp[3]) / 2);
+    }
+
+    /**
+     * True when eyes and mouth form a normal face shape (mouth below the eyes, sensible proportions).
+     * Faces seen upside down or sideways by the detector fail this until looked at the right way up.
+     */
+    public boolean geometryOk() {
+        float ex = kp[2] - kp[0], ey = kp[3] - kp[1];
+        float mx = kp[6] - (kp[0] + kp[2]) / 2, my = kp[7] - (kp[1] + kp[3]) / 2;
+        float e = (float) Math.hypot(ex, ey), m = (float) Math.hypot(mx, my);
+        if (e < 2 || m < 2) return false;
+        float ratio = m / e, sin = (ex * my - ey * mx) / (e * m);
+        return ratio > 0.55f && ratio < 1.7f && sin > 0.8f;
+    }
+
+    /** Head tilt in degrees (clockwise on screen); 0 = upright. */
+    public float roll() {
+        return (float) Math.toDegrees(Math.atan2(kp[3] - kp[1], kp[2] - kp[0]));
     }
 
     /**
@@ -25,9 +50,10 @@ public final class Face {
         return d2 < 1e-6f ? 0.5f : (nx * ex + ny * ey) / d2;
     }
 
+    /** Lenient check that the face is turned towards the phone (not a side profile). */
     public boolean eyesFacing() {
         float b = noseBalance();
-        return b > 0.18f && b < 0.82f && eyeDistance() > 4;
+        return b > 0.05f && b < 0.95f && eyeDistance() > 3;
     }
 
     public float iou(Face o) {

@@ -17,7 +17,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -49,15 +48,16 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
     private FrontCamera cam;
     private FaceEngine eng;
     private final ProximityJudge judge = new ProximityJudge();
+    private final FaceEngine.ScanState scanState = new FaceEngine.ScanState();
     private final Handler h = new Handler(Looper.getMainLooper());
     private FrameView frameView;
     private TextView info, big;
     private ProgressBar bar;
-    private Button action;
+    private TextView action;
 
     // enrolment / calibration state (camera thread)
     private final List<float[]> newFaces = new ArrayList<>();
-    private final List<Float> eyeAngles = new ArrayList<>(), faceAngles = new ArrayList<>();
+    private final List<Float> eyeAngles = new ArrayList<>(), faceAngles = new ArrayList<>(), mouthAngles = new ArrayList<>();
     private volatile boolean measuring;
     private long measureStart;
     private float calibFt = 1.0f;
@@ -78,13 +78,15 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         root.addView(frameView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Ui.BG);
-        int p = Ui.dp(this, 16);
-        panel.setPadding(p, p, p, p);
+        panel.setBackground(Ui.round(Ui.BG, Ui.dp(this, 24)));
+        panel.setElevation(Ui.dp(this, 6));
+        int p = Ui.dp(this, 20);
+        panel.setPadding(p, p, p, Ui.dp(this, 28));
         root.addView(panel);
-        big = Ui.text(this, panel, "", 20, Ui.INK, true);
+        big = Ui.text(this, panel, "", 21, Ui.INK, true);
         info = Ui.note(this, panel, "");
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.PRIMARY));
         bar.setMax(100);
         bar.setVisibility(View.GONE);
         panel.addView(bar);
@@ -152,7 +154,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         if (mode == MODE_TEST) { finish(); return; }
         if (measuring) return;
         synchronized (newFaces) {
-            newFaces.clear(); eyeAngles.clear(); faceAngles.clear();
+            newFaces.clear(); eyeAngles.clear(); faceAngles.clear(); mouthAngles.clear();
         }
         measureStart = SystemClock.elapsedRealtime();
         measuring = true;
@@ -171,7 +173,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
     @Override
     public void onFrame(YuvSource frame, FrontCamera c) {
         long now = SystemClock.elapsedRealtime();
-        List<Face> faces = eng.detect(frame, true);
+        List<Face> faces = eng.scan(frame, scanState);
         final int pw = 240, ph = Math.round(240f * frame.height() / frame.width());
         final int[] px = frame.previewPixels(pw, ph);
         final float sx = (float) pw / frame.width();
@@ -183,9 +185,9 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
             ProximityJudge.Result r = judge.judge(faces, frame, c.focalPx, st, eng, now);
             for (ProximityJudge.Seen s : r.seen) {
                 String lbl = s.label + "  " + Ui.ft(s.feet) + " ft" + (s.ignored ? (s.facing ? "" : " (not facing)") : " / limit " + Ui.ft(s.limit));
-                boxes.add(box(s.face, fw, sx, lbl, s.tooClose ? Color.RED : (s.ignored ? Color.GRAY : 0xFF00E5A8)));
+                boxes.add(box(s.face, fw, sx, lbl, s.tooClose ? 0xFFFF4D4D : (s.ignored ? Color.GRAY : 0xFF2EE6B0)));
             }
-            status = r.seen.isEmpty() ? "No face" : (r.tooClose ? "TOO CLOSE — screen would go dark" : "OK — safe distance");
+            status = r.seen.isEmpty() ? "No face" : (r.tooClose ? "🔴 Too close — screen would go dark" : "🟢 Safe distance");
         } else {
             Face best = null;
             for (Face f : faces) if (best == null || f.width() > best.width()) best = f;
@@ -209,7 +211,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
     }
 
     private void collectEnroll(YuvSource frame, Face f) {
-        if (!f.eyesFacing()) return;
+        if (!f.trusted || !f.eyesFacing()) return;
         float[] e = eng.embed(frame, f);
         synchronized (newFaces) {
             for (float[] o : newFaces) if (FaceEmbedder.cosine(o, e) > 0.96f) return; // too similar, skip
@@ -219,10 +221,11 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
 
     private void collectCalib(YuvSource frame, Face f, float focal) {
         float b = f.noseBalance();
-        if (b < 0.38f || b > 0.62f) return; // need a straight-on look
+        if (!f.trusted || b < 0.38f || b > 0.62f || Math.abs(f.roll()) > 20) return; // need a straight-on look
         synchronized (newFaces) {
             eyeAngles.add(Distance.eyeAngle(f, focal));
             faceAngles.add(Distance.faceAngle(f, focal));
+            mouthAngles.add(Distance.mouthAngle(f, focal));
             if (newFaces.size() < 4 && eyeAngles.size() % 3 == 0) newFaces.add(eng.embed(frame, f));
         }
     }
@@ -260,6 +263,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
                     } else {
                         person.kEye = kEye;
                         person.kFace = kFace;
+                        person.kMouth = calibFt * median(mouthAngles);
                         person.faces.addAll(newFaces);
                         while (person.faces.size() > Store.MAX_FACES) person.faces.remove(0);
                         st.save();

@@ -1,35 +1,25 @@
 package com.eyeguard.app;
 
-import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.admin.DevicePolicyManager;
-import android.content.ComponentName;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.PowerManager;
-import android.provider.Settings;
 import android.view.Gravity;
-import android.widget.Button;
-import android.widget.CheckBox;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.eyeguard.app.data.Person;
+import com.eyeguard.app.data.Stats;
 import com.eyeguard.app.data.Store;
 import com.eyeguard.app.guard.GuardService;
 
+/** Home: protection status, today's numbers, children and "everyone else". Parent PIN guards changes. */
 public final class MainActivity extends Activity {
-    static boolean unlocked;
     private Store st;
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView statusLine;
@@ -43,7 +33,16 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (st.hasPin() && !unlocked) askPin(); else build();
+        if (!st.setupDone) {
+            startActivity(new Intent(this, SetupActivity.class));
+            finish();
+            return;
+        }
+        // always on: if it should run and isn't, start it again
+        if (st.wantRunning && !GuardService.isRunning() && Perms.ok(this, Perms.CAMERA)) GuardService.start(this);
+        Updater.maybeCheck(this);
+        build();
+        h.postDelayed(this::build, 700); // pick up the service status
     }
 
     @Override
@@ -52,211 +51,174 @@ public final class MainActivity extends Activity {
         h.removeCallbacksAndMessages(null);
     }
 
-    private void askPin() {
-        LinearLayout[] o = new LinearLayout[1];
-        LinearLayout body = Ui.page(this, o);
-        body.setGravity(Gravity.CENTER_HORIZONTAL);
-        Ui.text(this, body, "🔒", 54, Ui.INK, false).setGravity(Gravity.CENTER);
-        Ui.title(this, body, "Parent PIN needed").setGravity(Gravity.CENTER);
-        Ui.note(this, body, "EyeGuard settings are protected.").setGravity(Gravity.CENTER);
-        Ui.button(this, body, "Enter PIN", true, v -> Ui.askText(this, "Parent PIN", "", true, pin -> {
-            if (st.checkPin(pin)) { unlocked = true; build(); }
-            else Toast.makeText(this, "Wrong PIN", Toast.LENGTH_SHORT).show();
-        }));
-    }
-
     private void build() {
-        LinearLayout[] o = new LinearLayout[1];
-        LinearLayout body = Ui.page(this, o);
+        h.removeCallbacksAndMessages(null);
+        boolean parent = st.parentActive();
+        LinearLayout body = Ui.screen(this, null, null, false);
 
-        Ui.text(this, body, "EyeGuard", 30, Ui.INK, true);
-        Ui.note(this, body, "Darkens or locks the phone when a face comes too close to the screen.");
-        spacer(body, 14);
+        // header
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ht = new LinearLayout(this);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        Ui.text(this, ht, "EyeGuard", 28, Ui.INK, true);
+        Ui.note(this, ht, "Healthy screen distance for kids");
+        head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView gear = Ui.icon(this, parent ? "⚙️" : "🔒", Color.WHITE, 46);
+        gear.setElevation(Ui.dp(this, 2));
+        gear.setOnClickListener(v -> { if (st.parentActive()) open(SettingsActivity.class); else askPin(); });
+        head.addView(gear);
+        body.addView(head);
+        Ui.space(this, body, 18);
 
-        // --- protection on/off ---
-        LinearLayout c = Ui.card(this, body);
-        boolean on = GuardService.isRunning();
-        Ui.title(this, c, on ? "🟢  Protection is ON" : "⚪  Protection is OFF");
-        statusLine = Ui.note(this, c, on ? GuardService.status() : "Works over YouTube, Netflix, games and chat apps once started.");
-        Button toggle = Ui.button(this, c, on ? "Stop protection" : "Start protection", !on, v -> {
-            if (GuardService.isRunning()) {
-                st.wantRunning = false; st.save();
-                GuardService.stop(this);
-                h.postDelayed(this::build, 300);
-            } else startProtection();
-        });
-        if (on) Ui.tint(toggle, 0xFFFDECEA, Ui.DANGER);
-        Ui.button(this, c, "Test distance live", false, v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_TEST)));
+        hero(body);
 
-        // --- setup checklist ---
-        buildChecklist(body);
-
-        // --- people ---
-        LinearLayout pc = Ui.card(this, body);
-        Ui.title(this, pc, "Protected people");
-        Ui.note(this, pc, "Add each child (and anyone else) with their own safe distance. Their face is recognised automatically.");
-        for (Person p : st.people) {
-            Ui.divider(this, pc);
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            Ui.text(this, row, p.name, 16, Ui.INK, true);
-            String info = "Safe distance " + Ui.ft(p.limitFt) + " ft · " + p.faces.size() + " face samples · "
-                    + (p.calibrated() ? "calibrated ✓" : "not calibrated");
-            Ui.note(this, row, p.faces.isEmpty() ? info + "\n⚠ No face added yet" : info);
-            row.setOnClickListener(v -> openPerson(p.id));
-            row.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 2));
-            pc.addView(row);
+        if (!parent) {
+            Ui.space(this, body, 6);
+            LinearLayout c = Ui.card(this, body);
+            Ui.row(this, c, Ui.icon(this, "👨‍👧", Ui.PURPLE_SOFT, 44), "Parent controls",
+                    "Enter your PIN to change settings", null, v -> askPin());
+            today(body);
+            return;
         }
-        Ui.button(this, pc, "+ Add person", true, v -> {
+
+        if (!Perms.allEssential(this)) {
+            LinearLayout w = Ui.card(this, body);
+            w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
+            Ui.row(this, w, Ui.icon(this, "⚠️", Color.WHITE, 44), "Finish setup",
+                    "Some permissions are missing, so protection may not work everywhere.", null,
+                    v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 1)));
+        }
+
+        today(body);
+
+        Ui.section(this, body, "Children");
+        LinearLayout pc = Ui.card(this, body);
+        if (st.people.isEmpty()) Ui.note(this, pc, "No children added yet. Add each child with their own safe distance and rules.");
+        for (int i = 0; i < st.people.size(); i++) {
+            final Person p = st.people.get(i);
+            if (i > 0) Ui.divider(this, pc);
+            String sub = p.rules.summary();
+            if (p.faces.isEmpty()) sub += "\n⚠ Face not added yet";
+            else if (!p.calibrated()) sub += "\nTip: calibrate distance for best accuracy";
+            Ui.row(this, pc, Ui.avatar(this, p.name, 46), p.name, sub, null, v -> openPerson(p.id));
+        }
+        Ui.button(this, pc, "+  Add a child", true, v -> {
             Person p = st.newPerson();
             st.save();
-            openPerson(p.id);
+            startActivity(new Intent(this, PersonActivity.class).putExtra("id", p.id).putExtra("new", true));
         });
 
-        // --- everyone else ---
-        LinearLayout uc = Ui.card(this, body);
-        Ui.title(this, uc, "Anyone else (eye protection for all)");
-        Switch sw = new Switch(this);
-        sw.setText("Also protect faces that are not added above");
-        sw.setTextColor(Ui.INK);
-        sw.setChecked(st.unknownOn);
-        uc.addView(sw);
-        LinearLayout stepHolder = new LinearLayout(this);
-        stepHolder.setOrientation(LinearLayout.VERTICAL);
-        uc.addView(stepHolder);
-        Ui.feetStepper(this, stepHolder, st.unknownFt, v -> { st.unknownFt = v; st.save(); });
-        stepHolder.setVisibility(st.unknownOn ? android.view.View.VISIBLE : android.view.View.GONE);
-        sw.setOnCheckedChangeListener((x, isOn) -> {
-            st.unknownOn = isOn; st.save();
-            stepHolder.setVisibility(isOn ? android.view.View.VISIBLE : android.view.View.GONE);
-        });
+        Ui.section(this, body, "Everyone else");
+        LinearLayout ec = Ui.card(this, body);
+        Ui.row(this, ec, Ui.icon(this, "👥", Ui.BLUE_SOFT, 46), "Any other face",
+                st.everyone.enabled ? st.everyone.summary() : "Off — only the children above are protected", null,
+                v -> openPerson(PersonActivity.EVERYONE));
 
-        // --- action ---
-        LinearLayout ac = Ui.card(this, body);
-        Ui.title(this, ac, "When someone is too close");
-        RadioGroup rg = new RadioGroup(this);
-        String[] labels = {"Darken the screen (comes back when they move back)", "Lock the phone right away",
-                "Darken first, lock if still too close after " + st.lockDelaySec + " s"};
-        for (int i = 0; i < 3; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(100 + i);
-            rb.setText(labels[i]);
-            rb.setTextColor(Ui.INK);
-            rb.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-            rg.addView(rb);
+        Ui.section(this, body, "Tools");
+        LinearLayout tc = Ui.card(this, body);
+        Ui.row(this, tc, Ui.icon(this, "📏", Ui.PRIMARY_SOFT, 44), "Test distance live",
+                "See names and distances exactly as EyeGuard sees them", null,
+                v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_TEST)));
+        Ui.divider(this, tc);
+        Ui.row(this, tc, Ui.icon(this, "⚙️", Ui.BLUE_SOFT, 44), "Settings", "Speed, strict mode, PIN, updates", null,
+                v -> open(SettingsActivity.class));
+        if (st.hasPin()) {
+            Ui.divider(this, tc);
+            Ui.row(this, tc, Ui.icon(this, "🔒", Ui.PURPLE_SOFT, 44), "Lock parent controls",
+                    "Hand the phone back to your child", null, v -> { Store.parentUntil = 0; build(); });
         }
-        rg.check(100 + st.mode);
-        rg.setOnCheckedChangeListener((g, id) -> { st.mode = id - 100; st.save(); build(); });
-        ac.addView(rg);
-        CheckBox pause = new CheckBox(this);
-        pause.setText("Pause videos and music while the screen is dark");
-        pause.setTextColor(Ui.INK);
-        pause.setChecked(st.pauseMedia);
-        pause.setOnCheckedChangeListener((x, v) -> { st.pauseMedia = v; st.save(); });
-        ac.addView(pause);
-        CheckBox facing = new CheckBox(this);
-        facing.setText("Only react when the eyes face the screen");
-        facing.setTextColor(Ui.INK);
-        facing.setChecked(st.requireFacing);
-        facing.setOnCheckedChangeListener((x, v) -> { st.requireFacing = v; st.save(); });
-        ac.addView(facing);
-
-        // --- PIN ---
-        LinearLayout kc = Ui.card(this, body);
-        Ui.title(this, kc, "Parent PIN");
-        Ui.note(this, kc, st.hasPin() ? "A PIN is needed to open these settings or stop protection."
-                : "Stops children from turning protection off.");
-        Ui.button(this, kc, st.hasPin() ? "Change or remove PIN" : "Set a PIN", false, v ->
-                Ui.askText(this, "New PIN (leave empty to remove)", "", true, pin -> {
-                    st.setPin(pin);
-                    Toast.makeText(this, pin.isEmpty() ? "PIN removed" : "PIN saved", Toast.LENGTH_SHORT).show();
-                    build();
-                }));
-
-        Ui.note(this, body, "\nBattery: the camera checks about twice a second when nobody is near, faster only when a face is close, and stops when the screen is off. Everything stays on this phone; no photos are saved or sent.");
-
-        if (on) refreshStatusLater();
+        Ui.space(this, body, 10);
+        Ui.note(this, body, "Version " + Updater.installedName(this) + " · updates install automatically").setGravity(Gravity.CENTER);
+        refreshLater();
     }
 
-    private void refreshStatusLater() {
+    private void hero(LinearLayout body) {
+        boolean on = GuardService.isRunning();
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                on ? new int[]{0xFF0E7C66, 0xFF19A88B} : new int[]{0xFF6B7B80, 0xFF8C9BA0});
+        g.setCornerRadius(Ui.dp(this, 26));
+        hero.setBackground(g);
+        hero.setElevation(Ui.dp(this, 3));
+        int p = Ui.dp(this, 22);
+        hero.setPadding(p, p, p, p);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(Ui.icon(this, on ? "🛡️" : "⏸️", 0x33FFFFFF, 58));
+        LinearLayout tt = new LinearLayout(this);
+        tt.setOrientation(LinearLayout.VERTICAL);
+        tt.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        Ui.text(this, tt, on ? "Protection is on" : "Protection is off", 22, Color.WHITE, true);
+        statusLine = Ui.text(this, tt, on ? GuardService.status() : (st.wantRunning ? "Starting…" : "Turned off in settings"), 14, 0xDDFFFFFF, false);
+        top.addView(tt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        hero.addView(top);
+        int kids = 0;
+        for (Person q : st.people) if (q.rules.enabled) kids++;
+        String line = kids + (kids == 1 ? " child" : " children") + " protected" + (st.everyone.enabled ? " + everyone else" : "");
+        TextView l = Ui.text(this, hero, line, 14, Color.WHITE, false);
+        l.setPadding(0, Ui.dp(this, 14), 0, 0);
+        if (!on && st.parentActive()) {
+            Ui.button(this, hero, "Turn on", Color.WHITE, Ui.PRIMARY_DARK, v -> {
+                st.wantRunning = true;
+                st.save();
+                if (!Perms.ok(this, Perms.CAMERA)) { Perms.request(this, Perms.CAMERA); return; }
+                GuardService.start(this);
+                h.postDelayed(this::build, 600);
+            });
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Ui.dp(this, 14);
+        body.addView(hero, lp);
+    }
+
+    private void today(LinearLayout body) {
+        Ui.section(this, body, "Today");
+        LinearLayout c = Ui.card(this, body);
+        boolean any = false;
+        for (Person p : st.people) any |= todayRow(c, Ui.avatar(this, p.name, 40), p.name, p.id, any);
+        any |= todayRow(c, Ui.icon(this, "👥", Ui.BLUE_SOFT, 40), "Others", Stats.EVERYONE, any);
+        if (!any) Ui.note(this, c, "Nothing yet today. Numbers appear here as the phone is used.");
+    }
+
+    private boolean todayRow(LinearLayout c, TextView icon, String name, String id, boolean divider) {
+        long[] s = st.stats.get(id);
+        if (s[0] == 0 && s[2] < 60000) return false;
+        if (divider) Ui.divider(this, c);
+        String sub = (s[0] == 0 ? "Never too close 🎉" : s[0] + (s[0] == 1 ? " time" : " times") + " too close")
+                + (s[2] >= 60000 ? "  ·  " + Stats.minutes(s[2]) + " looking at the screen" : "");
+        Ui.row(this, c, icon, name, sub, null, null);
+        return true;
+    }
+
+    private void refreshLater() {
         h.postDelayed(() -> {
-            if (statusLine != null && GuardService.isRunning()) {
-                statusLine.setText(GuardService.status());
-                refreshStatusLater();
-            }
+            if (statusLine != null && GuardService.isRunning()) statusLine.setText(GuardService.status());
+            refreshLater();
         }, 1500);
     }
 
-    private void spacer(LinearLayout p, int dp) {
-        android.view.View v = new android.view.View(this);
-        p.addView(v, new LinearLayout.LayoutParams(1, Ui.dp(this, dp)));
+    private void askPin() {
+        Ui.askText(this, "Parent PIN", "", true, pin -> {
+            if (st.checkPin(pin)) { Store.parentUnlocked(10 * 60 * 1000L); build(); }
+            else Toast.makeText(this, "Wrong PIN", Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void open(Class<?> c) {
+        if (!st.parentActive()) { askPin(); return; }
+        startActivity(new Intent(this, c));
     }
 
     private void openPerson(String id) {
+        if (!st.parentActive()) { askPin(); return; }
         startActivity(new Intent(this, PersonActivity.class).putExtra("id", id));
-    }
-
-    // ---- permissions ----
-
-    private boolean hasCamera() { return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
-    private boolean hasOverlay() { return Settings.canDrawOverlays(this); }
-    private boolean hasNotify() {
-        return Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
-    }
-    private boolean hasAdmin() {
-        DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
-        return dpm.isAdminActive(new ComponentName(this, AdminReceiver.class));
-    }
-    private boolean hasBattery() {
-        return ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
-    }
-
-    private void buildChecklist(LinearLayout body) {
-        boolean needAdmin = st.mode != Store.MODE_DARK;
-        if (hasCamera() && hasOverlay() && hasNotify() && (!needAdmin || hasAdmin()) && hasBattery()) return;
-        LinearLayout c = Ui.card(this, body);
-        ((android.graphics.drawable.GradientDrawable) c.getBackground()).setColor(Ui.WARN_SOFT);
-        Ui.title(this, c, "Finish setup");
-        if (!hasCamera()) Ui.button(this, c, "1. Allow camera", true, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, 1));
-        if (!hasOverlay()) Ui.button(this, c, "2. Allow 'Display over other apps' (to darken the screen)", true, v ->
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
-        if (!hasNotify()) Ui.button(this, c, "3. Allow notifications", false, v -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2));
-        if (needAdmin && !hasAdmin()) Ui.button(this, c, "4. Allow EyeGuard to lock the screen", true, v -> {
-            Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
-            i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, new ComponentName(this, AdminReceiver.class));
-            i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Needed so EyeGuard can lock the phone when a face is too close.");
-            startActivity(i);
-        });
-        if (!hasBattery()) Ui.button(this, c, "5. Keep running in background (battery setting)", false, v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
-            } catch (Exception e) {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            }
-        });
-        Ui.note(this, c, "Step 5 stops the phone from killing EyeGuard in the background. EyeGuard itself uses little power.");
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (Perms.ok(this, Perms.CAMERA) && st.wantRunning) GuardService.start(this);
         build();
-    }
-
-    private void startProtection() {
-        if (!hasCamera()) { requestPermissions(new String[]{Manifest.permission.CAMERA}, 1); return; }
-        if (!hasOverlay() && st.mode != Store.MODE_LOCK) {
-            new AlertDialog.Builder(this).setMessage("To darken the screen over other apps, allow 'Display over other apps' for EyeGuard.")
-                    .setPositiveButton("Open setting", (d, w) -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))))
-                    .setNegativeButton("Cancel", null).show();
-            return;
-        }
-        if (st.people.isEmpty() && !st.unknownOn) {
-            Toast.makeText(this, "Add a person or turn on 'Anyone else' first", Toast.LENGTH_LONG).show();
-            return;
-        }
-        st.wantRunning = true;
-        st.save();
-        GuardService.start(this);
-        h.postDelayed(this::build, 400);
     }
 }

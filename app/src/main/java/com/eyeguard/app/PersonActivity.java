@@ -12,15 +12,16 @@ import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.widget.EditText;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.eyeguard.app.data.Person;
+import com.eyeguard.app.data.Rules;
+import com.eyeguard.app.data.Stats;
 import com.eyeguard.app.data.Store;
-import com.eyeguard.app.vision.CropSource;
 import com.eyeguard.app.vision.Face;
 import com.eyeguard.app.vision.FaceEngine;
 import com.eyeguard.app.vision.ImageSource;
@@ -29,10 +30,17 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Settings for one child, or (id = EVERYONE) for every face that is not one of the children. */
 public final class PersonActivity extends Activity {
+    public static final String EVERYONE = Stats.EVERYONE;
     private static final int PICK = 5;
+    private static final int[] BREAK_MIN = {0, 15, 20, 30, 45, 60};
+    private static final int[] BREAK_SEC = {20, 40, 60};
+    private static final int[] DELAYS = {3, 5, 10, 20};
     private Store st;
     private Person p;
+    private Rules rules;
+    private boolean everyone;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -43,68 +51,134 @@ public final class PersonActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        p = st.find(getIntent().getStringExtra("id"));
-        if (p == null) { finish(); return; }
+        if (!st.parentActive()) { finish(); return; }
+        String id = getIntent().getStringExtra("id");
+        everyone = EVERYONE.equals(id);
+        p = everyone ? null : st.find(id);
+        if (!everyone && p == null) { finish(); return; }
+        rules = everyone ? st.everyone : p.rules;
         build();
     }
 
+    private void save() { st.save(); }
+
     private void build() {
-        LinearLayout[] o = new LinearLayout[1];
-        LinearLayout body = Ui.page(this, o);
-        Ui.text(this, body, "Person", 28, Ui.INK, true);
+        LinearLayout body = Ui.screen(this, null, null, true);
 
-        LinearLayout c = Ui.card(this, body);
-        Ui.title(this, c, "Name");
-        EditText name = new EditText(this);
-        name.setText(p.name);
-        name.setSingleLine(true);
-        name.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
-            public void onTextChanged(CharSequence s, int a, int b, int d) {}
-            public void afterTextChanged(Editable e) { p.name = e.toString().trim(); st.save(); }
-        });
-        c.addView(name);
+        // header
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(everyone ? Ui.icon(this, "👥", Ui.BLUE_SOFT, 64) : Ui.avatar(this, p.name, 64));
+        LinearLayout ht = new LinearLayout(this);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        ht.setPadding(Ui.dp(this, 16), 0, 0, 0);
+        Ui.text(this, ht, everyone ? "Everyone else" : p.name, 26, Ui.INK, true);
+        Ui.note(this, ht, everyone ? "Any face that isn't one of your children" : "Tap to rename");
+        head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!everyone) ht.setOnClickListener(v -> Ui.askText(this, "Name", p.name, false, n -> {
+            if (!n.isEmpty()) { p.name = n; save(); build(); }
+        }));
+        body.addView(head);
+        Ui.space(this, body, 18);
 
+        LinearLayout on = Ui.card(this, body);
+        Ui.switchRow(this, on, rules.enabled ? "🛡️" : "⏸️", Ui.PRIMARY_SOFT,
+                everyone ? "Protect everyone else" : "Protect " + p.name,
+                rules.enabled ? "On" : "Off — no limits for " + (everyone ? "other faces" : p.name), rules.enabled,
+                (s, v) -> { rules.enabled = v; save(); build(); });
+        if (!rules.enabled) { footer(body); return; }
+
+        if (!everyone && getIntent().getBooleanExtra("new", false) && p.faces.isEmpty()) {
+            LinearLayout tip = Ui.card(this, body);
+            tip.setBackground(Ui.round(Ui.PRIMARY_SOFT, Ui.dp(this, 22)));
+            Ui.title(this, tip, "Next: add " + p.name + "'s face");
+            Ui.note(this, tip, "Scroll down to 'Face' and scan it with the camera. Then calibrate the distance.");
+        }
+
+        Ui.section(this, body, "Safe distance");
         LinearLayout d = Ui.card(this, body);
-        Ui.title(this, d, "Safe distance");
-        Ui.note(this, d, "If this person's face comes closer than this, the screen goes dark or the phone locks.");
-        Ui.feetStepper(this, d, p.limitFt, v -> { p.limitFt = v; st.save(); });
+        Ui.note(this, d, "Closer than this, and the screen reacts. 1–1.5 ft (30–45 cm) suits phones; more for tablets.");
+        Ui.space(this, d, 10);
+        Ui.distanceControl(this, d, rules.limitFt, v -> { rules.limitFt = v; save(); });
 
-        LinearLayout f = Ui.card(this, body);
-        Ui.title(this, f, "Face (" + p.faces.size() + " samples)");
-        Ui.note(this, f, p.faces.isEmpty() ? "Add the face so EyeGuard can recognise this person."
-                : "More samples (different light, glasses on/off) make recognition more reliable.");
-        Ui.button(this, f, "Scan face with camera", true, v -> startActivity(new Intent(this, CameraActivity.class)
-                .putExtra("mode", CameraActivity.MODE_ENROLL).putExtra("id", p.id)));
-        Ui.button(this, f, "Add face photos from gallery", false, v -> {
-            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-            i.setType("image/*");
-            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-            startActivityForResult(Intent.createChooser(i, "Choose face photos"), PICK);
-        });
+        Ui.section(this, body, "When too close");
+        LinearLayout a = Ui.card(this, body);
+        Ui.options(this, a, new String[][]{
+                {"🌙", "Darken the screen", "Comes back the moment they move back"},
+                {"🔒", "Lock the phone", "Right away — they must unlock it again"},
+                {"⏳", "Darken, then lock", "Locks if they stay too close"}}, rules.action, i -> { rules.action = i; save(); build(); });
+        if (rules.action == Rules.DARK_THEN_LOCK) {
+            Ui.note(this, a, "Lock after:");
+            String[] lbl = new String[DELAYS.length];
+            int sel = 1;
+            for (int i = 0; i < DELAYS.length; i++) { lbl[i] = DELAYS[i] + " s"; if (DELAYS[i] == rules.lockDelaySec) sel = i; }
+            Ui.choices(this, a, lbl, sel, i -> { rules.lockDelaySec = DELAYS[i]; save(); });
+        }
+        if (rules.action != Rules.DARK && !Perms.ok(this, Perms.TAMPER) && !Perms.ok(this, Perms.ADMIN))
+            Ui.button(this, a, "⚠ Allow EyeGuard to lock the screen", Ui.WARN_SOFT, Ui.WARN, v -> Perms.request(this, Perms.TAMPER));
+        Ui.divider(this, a);
+        Ui.switchRow(this, a, "⏯️", Ui.BLUE_SOFT, "Pause videos", "YouTube, Netflix and music pause while dark",
+                rules.pauseMedia, (s, v) -> { rules.pauseMedia = v; save(); });
 
-        LinearLayout k = Ui.card(this, body);
-        Ui.title(this, k, p.calibrated() ? "Distance calibration ✓" : "Distance calibration (recommended)");
-        Ui.note(this, k, "Measures this person's face once at a known distance, so the distance reading is accurate for them "
-                + "(faces differ in size, especially children). Takes 10 seconds and a tape measure or ruler.");
-        Ui.button(this, k, p.calibrated() ? "Calibrate again" : "Calibrate distance", !p.calibrated(), v -> startActivity(
-                new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_CALIBRATE).putExtra("id", p.id)));
+        Ui.section(this, body, "Eye breaks");
+        LinearLayout br = Ui.card(this, body);
+        Ui.note(this, br, "20-20-20 rule: after some screen time, a short forced break to look far away. Eye doctors recommend every 20 minutes.");
+        String[] lb = new String[BREAK_MIN.length];
+        int sel = 0;
+        for (int i = 0; i < BREAK_MIN.length; i++) { lb[i] = BREAK_MIN[i] == 0 ? "Off" : "Every " + BREAK_MIN[i] + " min"; if (BREAK_MIN[i] == rules.breakEveryMin) sel = i; }
+        Ui.choices(this, br, lb, sel, i -> { rules.breakEveryMin = BREAK_MIN[i]; save(); build(); });
+        if (rules.breakEveryMin > 0) {
+            Ui.note(this, br, "Break length:");
+            String[] ls = new String[BREAK_SEC.length];
+            int s2 = 0;
+            for (int i = 0; i < BREAK_SEC.length; i++) { ls[i] = BREAK_SEC[i] + " s"; if (BREAK_SEC[i] == rules.breakSec) s2 = i; }
+            Ui.choices(this, br, ls, s2, i -> { rules.breakSec = BREAK_SEC[i]; save(); });
+            if (everyone) Ui.note(this, br, "For 'everyone else', breaks count time from any unknown face.");
+        }
 
-        LinearLayout x = Ui.card(this, body);
-        if (!p.faces.isEmpty()) Ui.button(this, x, "Clear face samples", false, v -> {
-            p.faces.clear(); p.kEye = 0; p.kFace = 0; st.save(); build();
-        });
-        android.widget.Button del = Ui.button(this, x, "Delete this person", false, v ->
-                new AlertDialog.Builder(this).setMessage("Delete " + p.name + "?")
-                        .setPositiveButton("Delete", (dd, w) -> { st.remove(p); st.save(); finish(); })
-                        .setNegativeButton("Cancel", null).show());
-        Ui.tint(del, 0xFFFDECEA, Ui.DANGER);
+        if (!everyone) {
+            Ui.section(this, body, "Face");
+            LinearLayout f = Ui.card(this, body);
+            Ui.row(this, f, Ui.icon(this, "📸", Ui.PINK_SOFT, 44), "Scan face with camera",
+                    p.faces.isEmpty() ? "Not added yet — takes 10 seconds" : p.faces.size() + " face samples saved", null,
+                    v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_ENROLL).putExtra("id", p.id)));
+            Ui.divider(this, f);
+            Ui.row(this, f, Ui.icon(this, "🖼️", Ui.BLUE_SOFT, 44), "Add photos from gallery",
+                    "Clear, front-facing photos work best", null, v -> {
+                        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                        i.setType("image/*");
+                        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        startActivityForResult(Intent.createChooser(i, "Choose face photos"), PICK);
+                    });
+            Ui.divider(this, f);
+            Ui.row(this, f, Ui.icon(this, "📐", Ui.PRIMARY_SOFT, 44),
+                    p.calibrated() ? "Distance calibrated ✓" : "Calibrate distance",
+                    p.calibrated() ? "Tap to measure again" : "Recommended: makes distance accurate for " + p.name, null,
+                    v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_CALIBRATE).putExtra("id", p.id)));
+        }
+        footer(body);
     }
 
+    private void footer(LinearLayout body) {
+        if (everyone) return;
+        Ui.space(this, body, 8);
+        if (!p.faces.isEmpty()) Ui.button(this, body, "Clear face samples", Ui.PRIMARY_SOFT, Ui.PRIMARY_DARK, v ->
+                new AlertDialog.Builder(this).setMessage("Remove all saved face samples and calibration for " + p.name + "?")
+                        .setPositiveButton("Remove", (dd, w) -> { p.faces.clear(); p.kEye = p.kFace = p.kMouth = 0; save(); build(); })
+                        .setNegativeButton("Cancel", null).show());
+        Ui.button(this, body, "Delete " + p.name, Ui.DANGER_SOFT, Ui.DANGER, v ->
+                new AlertDialog.Builder(this).setMessage("Delete " + p.name + " and all their settings?")
+                        .setPositiveButton("Delete", (dd, w) -> { st.remove(p); save(); finish(); })
+                        .setNegativeButton("Cancel", null).show());
+    }
+
+    // ---------------------------------------------------------------- gallery photos
+
     @Override
+    @SuppressWarnings("deprecation")
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != PICK || res != RESULT_OK || data == null) return;
+        if (req != PICK || res != RESULT_OK || data == null || p == null) return;
         final List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null)
             for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
@@ -118,14 +192,11 @@ public final class PersonActivity extends Activity {
                 FaceEngine eng = FaceEngine.get(n -> getAssets().open(n));
                 for (Uri u : uris) {
                     ImageSource.Pixels img = load(u);
-                    if (img == null) { missed++; continue; }
-                    Face face = findFace(eng, img);
+                    Face face = img == null ? null : eng.findLargest(img);
                     if (face == null) { missed++; continue; }
                     synchronized (st) {
                         target.faces.add(eng.embed(img, face));
-                        ImageSource.Pixels m = img.mirrored();
-                        Face mf = mirror(face, img.width());
-                        target.faces.add(eng.embed(m, mf));
+                        target.faces.add(eng.embed(img.mirrored(), mirror(face, img.width())));
                         while (target.faces.size() > Store.MAX_FACES) target.faces.remove(0);
                     }
                     added++;
@@ -144,32 +215,11 @@ public final class PersonActivity extends Activity {
         }).start();
     }
 
-    /** Largest face, looking in the whole photo first, then in overlapping tiles for small faces. */
-    private static Face findFace(FaceEngine eng, ImageSource img) {
-        List<Face> all = new ArrayList<>(eng.detect(img, true));
-        if (all.isEmpty()) {
-            int w = img.width(), h = img.height();
-            for (int n = 2; n <= 3 && all.isEmpty(); n++) {
-                int tw = Math.round(w * 1.4f / n), th = Math.round(h * 1.4f / n);
-                for (int ty = 0; ty < n; ty++)
-                    for (int tx = 0; tx < n; tx++) {
-                        int ox = (w - tw) * tx / (n - 1), oy = (h - th) * ty / (n - 1);
-                        CropSource cs = new CropSource(img, ox, oy, tw, th);
-                        for (Face f : eng.detect(cs, false)) { cs.toParent(f); all.add(f); }
-                    }
-            }
-        }
-        Face best = null;
-        for (Face f : all) if (f.score > 0.7f && (best == null || f.width() > best.width())) best = f;
-        return best;
-    }
-
     private static Face mirror(Face f, int w) {
         Face m = new Face();
         m.score = f.score;
         m.x0 = w - 1 - f.x1; m.x1 = w - 1 - f.x0; m.y0 = f.y0; m.y1 = f.y1;
-        // swap left/right eyes and ears so the order stays "image-left eye first"
-        int[] map = {1, 0, 2, 3, 5, 4};
+        int[] map = {1, 0, 2, 3, 5, 4}; // keep "image-left eye first"
         for (int k = 0; k < 6; k++) {
             m.kp[2 * k] = w - 1 - f.kp[2 * map[k]];
             m.kp[2 * k + 1] = f.kp[2 * map[k] + 1];

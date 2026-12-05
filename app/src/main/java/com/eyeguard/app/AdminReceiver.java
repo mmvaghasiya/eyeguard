@@ -1,6 +1,13 @@
 package com.eyeguard.app;
 
 import android.app.admin.DeviceAdminReceiver;
+import android.content.Context;
+import android.content.Intent;
 
-/** Lets EyeGuard lock the screen (only the "force lock" policy is requested). */
-public final class AdminReceiver extends DeviceAdminReceiver {}
+/** Lets EyeGuard lock the screen and stops it being uninstalled while active (only "force lock" is requested). */
+public final class AdminReceiver extends DeviceAdminReceiver {
+    @Override
+    public CharSequence onDisableRequested(Context c, Intent i) {
+        return "This turns off EyeGuard's protection against being uninstalled. Only a parent should do this.";
+    }
+}

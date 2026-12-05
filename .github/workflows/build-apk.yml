@@ -17,27 +17,43 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/eyeguard.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/eyeguard.jks" >> "$GITHUB_ENV"
+            echo "Using the permanent EyeGuard signing key."
+          else
+            echo "::warning::KEYSTORE_B64 secret not set - using a temporary key, so automatic updates will not work."
+          fi
       - name: Build
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          VC=$((100 + GITHUB_RUN_NUMBER))
+          ./gradlew --no-daemon assembleRelease -Pvc=$VC
           cp app/build/outputs/apk/release/app-release.apk EyeGuard.apk
+          echo "{\"versionCode\": $VC, \"versionName\": \"2.$VC\"}" > version.json
+          echo "VC=$VC" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: EyeGuard-apk
           path: EyeGuard.apk
-      - name: Publish as the "latest" release (download on the phone from the Releases page)
+      - name: Publish as the "latest" release (the app updates itself from here)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest EyeGuard.apk --title "EyeGuard (latest build)" \
-            --notes "Built from ${GITHUB_SHA::7}. Download EyeGuard.apk below and open it on the phone to install."
+          gh release create latest EyeGuard.apk version.json --title "EyeGuard 2.${VC}" \
+            --notes "Built from ${GITHUB_SHA::7}. Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
       - name: Keep a copy on the apk branch
         run: |
-          mkdir /tmp/apk && cp EyeGuard.apk /tmp/apk/
+          mkdir /tmp/apk && cp EyeGuard.apk version.json /tmp/apk/
           cd /tmp/apk && git init -q -b apk
-          git -c user.name=ci -c user.email=ci@localhost add EyeGuard.apk
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "APK from ${GITHUB_SHA::7}"
+          git -c user.name=ci -c user.email=ci@localhost add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "APK 2.${VC} from ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

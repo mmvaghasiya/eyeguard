@@ -1,0 +1,146 @@
+package com.eyeguard.app;
+
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * Keeps EyeGuard up to date from the project's GitHub "latest" release. On Android 12+ updates
+ * install silently once EyeGuard has installed itself one time; older Android shows one "Update" tap.
+ * Android only accepts an update signed with the same key, so nobody else can replace the app.
+ */
+public final class Updater {
+    public static final String BASE = "https://github.com/mmvaghasiya/eyeguard/releases/download/latest/";
+    private static final long EVERY_MS = 6L * 3600 * 1000;
+    private static volatile boolean busy;
+    public static volatile String lastMessage = "";
+
+    private Updater() {}
+
+    public static long installedVersion(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public static String installedName(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    /** Checks now and then (at most every 6 hours) in the background. */
+    public static void maybeCheck(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
+        long last = sp.getLong("updateCheckedAt", 0);
+        if (System.currentTimeMillis() - last < EVERY_MS) return;
+        sp.edit().putLong("updateCheckedAt", System.currentTimeMillis()).apply();
+        checkNow(c, null);
+    }
+
+    public interface Done { void done(String message); }
+
+    public static void checkNow(final Context ctx, final Done done) {
+        if (busy) { if (done != null) done.done("Already checking…"); return; }
+        busy = true;
+        final Context c = ctx.getApplicationContext();
+        new Thread(() -> {
+            String msg;
+            try {
+                JSONObject v = new JSONObject(new String(get(BASE + "version.json"), "UTF-8"));
+                long remote = v.getLong("versionCode");
+                long mine = installedVersion(c);
+                if (remote <= mine) {
+                    msg = "EyeGuard is up to date (version " + installedName(c) + ").";
+                } else if (!c.getPackageManager().canRequestPackageInstalls()) {
+                    msg = "Version " + v.optString("versionName") + " is available. Allow 'Install unknown apps' for EyeGuard to update automatically.";
+                } else {
+                    File apk = new File(c.getCacheDir(), "update.apk");
+                    try (OutputStream out = new FileOutputStream(apk)) { out.write(get(BASE + "EyeGuard.apk")); }
+                    install(c, apk);
+                    msg = "Installing version " + v.optString("versionName") + "…";
+                }
+            } catch (Exception e) {
+                msg = "Could not check for updates (" + e.getClass().getSimpleName() + ").";
+            }
+            lastMessage = msg;
+            busy = false;
+            if (done != null) done.done(msg);
+        }, "eyeguard-update").start();
+    }
+
+    private static byte[] get(String url) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setInstanceFollowRedirects(true);
+        h.setConnectTimeout(15000);
+        h.setReadTimeout(30000);
+        int code = h.getResponseCode();
+        if (code != 200) throw new java.io.IOException("HTTP " + code);
+        try (InputStream in = h.getInputStream()) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[1 << 16];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                bo.write(b, 0, n);
+                if (bo.size() > 60_000_000) throw new java.io.IOException("too large");
+            }
+            return bo.toByteArray();
+        } finally {
+            h.disconnect();
+        }
+    }
+
+    private static void install(Context c, File apk) throws Exception {
+        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        p.setAppPackageName(c.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = pi.createSession(p);
+        try (PackageInstaller.Session s = pi.openSession(id)) {
+            try (OutputStream out = s.openWrite("base.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
+                byte[] b = new byte[1 << 16];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                s.fsync(out);
+            }
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent cb = PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags);
+            s.commit(cb.getIntentSender());
+        }
+    }
+
+    /** Receives the install result; shows Android's confirm screen when it must be tapped once. */
+    public static final class Result extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) {
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { c.startActivity(confirm); } catch (Exception ignored) {}
+                }
+            } else if (st != PackageInstaller.STATUS_SUCCESS) {
+                lastMessage = "Update failed: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            }
+        }
+    }
+}

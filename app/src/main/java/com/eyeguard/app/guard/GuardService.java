@@ -14,6 +14,7 @@ import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.Typeface;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -37,40 +38,55 @@ import com.eyeguard.app.R;
 import com.eyeguard.app.camera.FrontCamera;
 import com.eyeguard.app.camera.YuvSource;
 import com.eyeguard.app.data.Distance;
+import com.eyeguard.app.data.Rules;
+import com.eyeguard.app.data.Stats;
 import com.eyeguard.app.data.Store;
 import com.eyeguard.app.vision.Face;
 import com.eyeguard.app.vision.FaceEngine;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Runs in the background (over YouTube, games, chat apps...) and watches the front camera. When a
- * protected face comes closer than its limit, the screen is covered and/or the phone is locked.
+ * protected face comes closer than its limit the screen is covered and/or the phone is locked; it also
+ * gives timed eye breaks and blocks the screen if the camera is covered.
  */
 public final class GuardService extends Service implements FrontCamera.Listener {
     public static final String ACTION_PAUSE = "pause", ACTION_RESUME = "resume";
     private static final String CHANNEL = "guard";
     private static final int NOTE_ID = 7;
+    private static final int NONE = 0, CLOSE = 1, LOST = 2, COVERED = 3, BREAK = 4;
+    // frame intervals [speed][no face, face far, face near, blocked]
+    private static final long[][] INTERVALS = {{650, 450, 220, 180}, {420, 300, 150, 130}, {250, 200, 110, 100}};
+
     private static volatile boolean running;
     private static volatile String status = "";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ProximityJudge judge = new ProximityJudge();
+    private final FaceEngine.ScanState scan = new FaceEngine.ScanState();
     private FrontCamera camera;
     private FaceEngine engine;
     private Store store;
-    private boolean paused, screenOn = true;
+    private volatile boolean paused, screenOn = true;
     private int failures;
 
-    // blocking state (camera thread)
-    private boolean blocked;
-    private long blockStart, lastCloseAt, lastClearSeenAt, lastFaceAt;
-    private int closeStreak, noFaceStreak, rotTry;
+    // decision state (camera thread)
+    private int state = NONE;
+    private Rules blockRules;
+    private String blockWho;
+    private long blockStart, lastCloseAt, lastNearAt, lastFaceAt, coveredSince, breakEnd, lastFrameAt;
+    private int closeStreak, safeStreak;
     private boolean lockedThisBlock;
+    private Rules lastNearRules;
+    private String lastNearWho;
+    private final Map<String, Long> watchMs = new HashMap<>(), lastSeenAt = new HashMap<>();
 
     // overlay (main thread)
     private View overlay;
-    private TextView overlayDetail;
+    private TextView overlayIcon, overlayTitle, overlayMsg, overlayDetail;
     private AudioFocusRequest focusReq;
 
     public static boolean isRunning() { return running; }
@@ -85,8 +101,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     public static void send(Context c, String action) {
         if (!running) return;
-        Intent i = new Intent(c, GuardService.class).setAction(action);
-        try { c.startService(i); } catch (Exception ignored) {}
+        try { c.startService(new Intent(c, GuardService.class).setAction(action)); } catch (Exception ignored) {}
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
@@ -123,8 +138,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screenReceiver, f);
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        screenOn = pm.isInteractive();
+        screenOn = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
         updateCamera();
     }
 
@@ -144,6 +158,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (camera != null) camera.stop();
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         hideOverlay();
+        if (store != null) store.stats.flush();
         super.onDestroy();
     }
 
@@ -154,19 +169,21 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         }
     };
 
-    /** Camera runs only while the screen is on and nothing else (enrolment screen) needs it. */
+    /** Camera runs only while the screen is on and EyeGuard's own camera screens are closed. */
     private void updateCamera() {
         if (camera == null) return;
         boolean want = screenOn && !paused;
         if (want && !camera.isRunning()) {
             judge.reset();
-            camera.intervalMs = 400;
+            camera.intervalMs = INTERVALS[store.speed][0];
             camera.start();
-            setStatus(store.people.isEmpty() && !store.unknownOn ? "Add a person or turn on 'Anyone else'" : "Protecting eyes");
+            com.eyeguard.app.Updater.maybeCheck(this);
+            setStatus(store.anythingProtected() ? "Protecting eyes" : "Nobody is switched on: add a child or turn on 'Everyone else'");
         } else if (!want && camera.isRunning()) {
             camera.stop();
-            endBlock();
-            setStatus(paused ? "Paused while the camera is used in EyeGuard" : "Sleeping (screen off)");
+            endBlock(SystemClock.elapsedRealtime());
+            store.stats.flush();
+            setStatus(paused ? "Paused while EyeGuard's camera screen is open" : "Sleeping (screen off)");
         }
     }
 
@@ -174,134 +191,248 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     public void onCameraLost(String why) {
         failures++;
         setStatus("Waiting for camera: " + why);
-        endBlock();
-        main.postDelayed(this::updateCamera, Math.min(30000, 2000L * failures));
+        endBlock(SystemClock.elapsedRealtime());
+        main.postDelayed(this::updateCamera, Math.min(15000, 1500L * failures));
     }
+
+    // ------------------------------------------------------------------ decisions
 
     @Override
     public void onFrame(YuvSource frame, FrontCamera cam) {
         failures = 0;
         long now = SystemClock.elapsedRealtime();
-        // Normally the frame is turned upright from the screen rotation. If no face shows up for a
-        // while (lying on a side, phone held sideways with auto-rotate off) try the other two turns.
-        com.eyeguard.app.vision.ImageSource view = rotTry == 0 ? frame : new YuvSource0(frame, rotTry);
-        List<Face> faces = engine.detect(view, rotTry == 0);
-        if (faces.isEmpty()) {
-            noFaceStreak++;
-            if (noFaceStreak % 3 == 0) {
-                rotTry = rotTry == 0 ? 90 : (rotTry == 90 ? 270 : 0);
-                judge.reset();
+        long dt = lastFrameAt == 0 ? 0 : Math.min(1500, now - lastFrameAt);
+        lastFrameAt = now;
+
+        boolean covered = store.strict && isCovered(frame);
+        if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
+
+        List<Face> faces = engine.scan(frame, scan);
+        if (!faces.isEmpty()) lastFaceAt = now;
+        ProximityJudge.Result r = judge.judge(faces, frame, cam.focalPx, store, engine, now);
+        if (r.worst != null && r.worstRatio < 1.25f) { lastNearAt = now; lastNearRules = r.worst.rules; lastNearWho = r.worst.who; }
+
+        String breakWho = state == NONE ? trackWatching(r, now, dt) : null;
+
+        switch (state) {
+            case NONE:
+                if (r.tooClose) {
+                    closeStreak++;
+                    if (r.worstRatio < 0.95f || closeStreak >= 2) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
+                } else {
+                    closeStreak = 0;
+                    if (store.strict && faces.isEmpty() && lastNearRules != null && now - lastNearAt < 700) {
+                        // A face that was at the edge of "too close" slipped out of view (moved even closer,
+                        // or the phone was tilted away from it): keep the eyes protected.
+                        startBlock(LOST, lastNearRules, lastNearWho, now, r);
+                    } else if (coveredSince > 0 && now - coveredSince > 1200) {
+                        startBlock(COVERED, store.everyone, Stats.EVERYONE, now, r);
+                    } else if (breakWho != null) {
+                        Rules br = rulesOf(breakWho);
+                        breakEnd = now + br.breakSec * 1000L;
+                        startBlock(BREAK, br, breakWho, now, r);
+                    }
+                }
+                break;
+            case CLOSE:
+            case LOST:
+                if (r.tooClose) {
+                    lastCloseAt = now;
+                    safeStreak = 0;
+                    if (r.worst != null) { blockRules = r.worst.rules; }
+                } else if (r.worst != null && r.worstRatio >= 1.03f) {
+                    safeStreak++;
+                } else if (!faces.isEmpty()) {
+                    safeStreak = 0;
+                }
+                if (safeStreak >= 2) endBlock(now);                       // seen at a safe distance: screen back now
+                else if (faces.isEmpty() && covered && coveredSince > 0 && now - coveredSince > 1200) switchTo(COVERED);
+                else if (faces.isEmpty() && now - lastFaceAt > 2500 && now - lastCloseAt > 2500) endBlock(now); // phone put down
+                else maybeLock(now);
+                break;
+            case COVERED:
+                if (!covered) endBlock(now);
+                break;
+            case BREAK:
+                if (r.tooClose) { switchTo(CLOSE); blockRules = r.worst.rules; }
+                else if (now >= breakEnd) endBlock(now);
+                break;
+        }
+        if (state != NONE) main.post(() -> updateOverlay(r));
+
+        long[] iv = INTERVALS[Math.max(0, Math.min(2, store.speed))];
+        if (state != NONE) cam.intervalMs = iv[3];
+        else if (r.worstRatio < 1.6f) cam.intervalMs = iv[2];
+        else if (!faces.isEmpty()) cam.intervalMs = iv[1];
+        else cam.intervalMs = iv[0];
+    }
+
+    /** Adds watching time for recognised people and returns who is due an eye break (or null). */
+    private String trackWatching(ProximityJudge.Result r, long now, long dt) {
+        String due = null;
+        for (ProximityJudge.Seen s : r.seen) {
+            if (s.who == null || s.rules == null || !s.recognised) continue;
+            Long last = lastSeenAt.get(s.who);
+            // a natural break of 3+ minutes counts as an eye break
+            if (last != null && now - last > 180000) watchMs.remove(s.who);
+            lastSeenAt.put(s.who, now);
+            long w = (watchMs.containsKey(s.who) ? watchMs.get(s.who) : 0) + dt;
+            watchMs.put(s.who, w);
+            store.stats.watchingMs(s.who, dt);
+            if (s.rules.breakEveryMin > 0 && w >= s.rules.breakEveryMin * 60000L) {
+                watchMs.put(s.who, 0L);
+                due = s.who;
             }
-        } else {
-            noFaceStreak = 0;
-            lastFaceAt = now;
         }
-        ProximityJudge.Result r = judge.judge(faces, view, cam.focalPx, store, engine, now);
-
-        if (r.tooClose) {
-            closeStreak++;
-            lastCloseAt = now;
-            boolean clearlyClose = r.worstRatio < 0.9f;
-            if (!blocked && (clearlyClose || closeStreak >= 2)) startBlock(now, r);
-        } else {
-            closeStreak = 0;
-            if (r.worst != null && r.worstRatio > 1.06f) lastClearSeenAt = now;
-        }
-        if (blocked) {
-            updateOverlay(r);
-            boolean calm = now - lastCloseAt > 700;
-            boolean seenFar = lastClearSeenAt > lastCloseAt;
-            boolean faceGone = now - lastFaceAt > 2500; // phone put down, or face left the frame
-            if (calm && (seenFar || faceGone)) endBlock();
-            else if (store.mode == Store.MODE_DARK_THEN_LOCK && !lockedThisBlock
-                    && now - blockStart > store.lockDelaySec * 1000L) lockNow();
-        }
-
-        // Battery: look often only when something is close.
-        if (blocked) cam.intervalMs = 150;
-        else if (r.worstRatio < 1.6f) cam.intervalMs = 200;
-        else if (!faces.isEmpty()) cam.intervalMs = 350;
-        else cam.intervalMs = 550;
+        return due;
     }
 
-    private void startBlock(long now, ProximityJudge.Result r) {
-        blocked = true;
-        lockedThisBlock = false;
+    private Rules rulesOf(String who) {
+        com.eyeguard.app.data.Person p = store.find(who);
+        return p != null ? p.rules : store.everyone;
+    }
+
+    /** True when the picture is nearly uniform: finger, tape or sticker on the lens, or camera switched off. */
+    private static boolean isCovered(YuvSource f) {
+        int w = f.width(), h = f.height();
+        double sum = 0, sq = 0;
+        int n = 0;
+        for (int j = 1; j <= 24; j++)
+            for (int i = 1; i <= 18; i++) {
+                int c = f.rgb(i * (w - 1) / 19, j * (h - 1) / 25);
+                int y = (((c >> 16) & 255) * 77 + ((c >> 8) & 255) * 150 + (c & 255) * 29) >> 8;
+                sum += y;
+                sq += y * y;
+                n++;
+            }
+        double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+        return (sd < 6 && mean < 70) || sd < 2.5;
+    }
+
+    private void startBlock(int reason, Rules rules, String who, long now, ProximityJudge.Result r) {
+        state = reason;
+        blockRules = rules;
+        blockWho = who;
         blockStart = now;
-        lastClearSeenAt = 0;
-        if (store.mode == Store.MODE_LOCK && lockNow()) return;
-        main.post(() -> showOverlay(r));
+        lastCloseAt = now;
+        safeStreak = 0;
+        closeStreak = 0;
+        lockedThisBlock = false;
+        if ((reason == CLOSE || reason == LOST) && who != null) store.stats.tooClose(who);
+        if ((reason == CLOSE || reason == LOST) && rules != null && rules.action == Rules.LOCK && lockNow()) return;
+        final int rs = reason;
+        final boolean pause = rules == null || rules.pauseMedia || reason == COVERED;
+        main.post(() -> showOverlay(rs, pause, r));
     }
 
-    private void endBlock() {
-        if (!blocked) return;
-        blocked = false;
+    private void switchTo(int reason) {
+        state = reason;
+        main.post(() -> setOverlayText(reason));
+    }
+
+    private void maybeLock(long now) {
+        if (blockRules != null && blockRules.action == Rules.DARK_THEN_LOCK && !lockedThisBlock
+                && now - blockStart > blockRules.lockDelaySec * 1000L) lockNow();
+    }
+
+    private void endBlock(long now) {
+        if (state == NONE) return;
+        if (blockWho != null && blockStart > 0) store.stats.blockedMs(blockWho, now - blockStart);
+        state = NONE;
         closeStreak = 0;
+        safeStreak = 0;
         main.post(this::hideOverlay);
     }
 
     private boolean lockNow() {
         lockedThisBlock = true;
+        if (TamperGuard.lockScreen()) { endBlock(SystemClock.elapsedRealtime()); return true; }
         DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
         ComponentName admin = new ComponentName(this, AdminReceiver.class);
         if (dpm != null && dpm.isAdminActive(admin)) {
             try {
                 dpm.lockNow();
-                endBlock();
+                endBlock(SystemClock.elapsedRealtime());
                 return true;
             } catch (Exception ignored) {}
         }
-        return false; // no permission: keep the dark screen instead
+        return false; // no permission: the dark screen stays instead
     }
 
-    // ---- overlay ----
+    // ------------------------------------------------------------------ overlay
 
-    private void showOverlay(ProximityJudge.Result r) {
-        if (overlay != null || !blocked) return;
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            setStatus("Can't darken screen: allow 'Display over other apps'");
+    private void showOverlay(int reason, boolean pauseMedia, ProximityJudge.Result r) {
+        if (state == NONE) return;
+        if (overlay == null) {
+            if (!Settings.canDrawOverlays(this)) {
+                setStatus("Can't darken the screen: allow 'Display over other apps'");
+                return;
+            }
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER);
+            box.setBackgroundColor(Color.BLACK);
+            int pad = dp(32);
+            box.setPadding(pad, pad, pad, pad);
+            overlayIcon = text("", 64, Color.WHITE);
+            overlayTitle = text("", 32, Color.WHITE);
+            overlayTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            overlayMsg = text("", 18, 0xFFCFD8DC);
+            overlayDetail = text("", 16, 0xFF80CBC4);
+            box.addView(overlayIcon);
+            box.addView(overlayTitle);
+            box.addView(overlayMsg);
+            box.addView(overlayDetail);
+            box.setOnTouchListener((v, e) -> true); // swallow all touches
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.OPAQUE);
+            lp.gravity = Gravity.CENTER;
+            if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            try {
+                ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(box, lp);
+                overlay = box;
+            } catch (Exception e) {
+                setStatus("Can't darken the screen: " + e.getMessage());
+                return;
+            }
+        }
+        setOverlayText(reason);
+        updateOverlay(r);
+        if (pauseMedia) grabAudio();
+    }
+
+    private void setOverlayText(int reason) {
+        if (overlay == null) return;
+        if (reason == COVERED) {
+            overlayIcon.setText("🙈");
+            overlayTitle.setText("Camera covered");
+            overlayMsg.setText("EyeGuard needs to see the front camera.\nUncover it to use the phone.");
+        } else if (reason == BREAK) {
+            overlayIcon.setText("🌳");
+            overlayTitle.setText("Eye break!");
+            overlayMsg.setText("Look at something far away\n(out of a window, across the room).");
+        } else {
+            overlayIcon.setText("👀");
+            overlayTitle.setText("Too close!");
+            overlayMsg.setText("Hold the phone farther from your eyes.\nThe screen comes back as soon as you move back.");
+        }
+    }
+
+    private void updateOverlay(ProximityJudge.Result r) {
+        if (overlayDetail == null) return;
+        int reason = state;
+        if (reason == BREAK) {
+            long left = Math.max(0, breakEnd - SystemClock.elapsedRealtime());
+            overlayDetail.setText("\n" + ((left + 999) / 1000) + " s");
             return;
         }
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.BLACK);
-        int pad = dp(32);
-        box.setPadding(pad, pad, pad, pad);
-        TextView icon = text("👀", 64, Color.WHITE);
-        TextView title = text("Too close!", 34, Color.WHITE);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        TextView msg = text("Hold the phone farther from your eyes.\nThe screen comes back when you move back.", 18, 0xFFCFD8DC);
-        overlayDetail = text("", 16, 0xFF80CBC4);
-        box.addView(icon);
-        box.addView(title);
-        box.addView(msg);
-        box.addView(overlayDetail);
-        box.setOnTouchListener((v, e) -> true); // swallow touches
-        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                : WindowManager.LayoutParams.TYPE_PHONE;
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.OPAQUE);
-        lp.gravity = Gravity.CENTER;
-        try {
-            ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(box, lp);
-            overlay = box;
-            setDetail(r);
-        } catch (Exception e) {
-            setStatus("Can't darken screen: " + e.getMessage());
-        }
-        if (store.pauseMedia) grabAudio();
-    }
-
-    private void updateOverlay(ProximityJudge.Result r) { main.post(() -> setDetail(r)); }
-
-    private void setDetail(ProximityJudge.Result r) {
-        if (overlayDetail == null) return;
-        ProximityJudge.Seen s = r.worst;
-        if (s == null) { overlayDetail.setText(""); return; }
+        if (reason == COVERED) { overlayDetail.setText(""); return; }
+        ProximityJudge.Seen s = r != null ? r.worst : null;
+        if (s == null) { overlayDetail.setText("\nMove back so your face is seen at a safe distance."); return; }
         overlayDetail.setText("\n" + (s.label != null ? s.label + " · " : "") + "now " + Distance.format(s.feet)
                 + "\nsafe distance: " + Distance.format(s.limit));
     }
@@ -315,9 +446,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         releaseAudio();
     }
 
-    /** Asking for audio focus makes YouTube, Netflix and most players pause; they resume after. */
+    /** Asking for audio focus makes YouTube, Netflix and most players pause; they can resume after. */
     private void grabAudio() {
-        if (Build.VERSION.SDK_INT < 26 || focusReq != null) return;
+        if (focusReq != null) return;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
@@ -326,12 +457,12 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     }
 
     private void releaseAudio() {
-        if (Build.VERSION.SDK_INT < 26 || focusReq == null) return;
+        if (focusReq == null) return;
         ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocusRequest(focusReq);
         focusReq = null;
     }
 
-    // ---- helpers ----
+    // ------------------------------------------------------------------ helpers
 
     private TextView text(String s, int sp, int color) {
         TextView t = new TextView(this);
@@ -355,35 +486,12 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private Notification note(String text) {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return b.setSmallIcon(R.drawable.ic_stat)
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle("EyeGuard is on")
                 .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(pi)
                 .build();
-    }
-
-    /** View of a frame with an extra rotation applied, built from the same camera image. */
-    private static final class YuvSource0 extends com.eyeguard.app.vision.ImageSource {
-        private final YuvSource src;
-        private final int rot, w, h;
-        YuvSource0(YuvSource src, int rot) {
-            this.src = src;
-            this.rot = rot;
-            boolean swap = rot == 90 || rot == 270;
-            w = swap ? src.height() : src.width();
-            h = swap ? src.width() : src.height();
-        }
-        @Override public int width() { return w; }
-        @Override public int height() { return h; }
-        @Override public int rgb(int x, int y) {
-            int sw = src.width(), sh = src.height();
-            switch (rot) {
-                case 90: return src.rgb(y, sh - 1 - x);
-                case 270: return src.rgb(sw - 1 - y, x);
-                default: return src.rgb(x, y);
-            }
-        }
     }
 }

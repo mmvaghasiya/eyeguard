@@ -4,7 +4,7 @@ import sys, struct, numpy as np, tflite
 OPS = {  # my opcode ids
     'CONV_2D': 1, 'DEPTHWISE_CONV_2D': 2, 'ADD': 3, 'SUB': 4, 'MUL': 5, 'ABS': 6, 'RELU': 7,
     'PRELU': 8, 'PAD': 9, 'MAX_POOL_2D': 10, 'RESHAPE': 11, 'CONCATENATION': 12,
-    'L2_NORMALIZATION': 13,
+    'L2_NORMALIZATION': 13, 'RESIZE_BILINEAR': 14,
 }
 ACT = {0: 0, 1: 1, 3: 2}  # NONE, RELU, RELU6
 NAMES = {v: k for k, v in tflite.BuiltinOperator.__dict__.items() if not k.startswith('_')}
@@ -69,6 +69,10 @@ def main(src, dst):
             params = [ax, ACT[opt.FusedActivationFunction()]]
         elif name == 'L2_NORMALIZATION':
             params = []
+        elif name == 'RESIZE_BILINEAR':
+            opt = tflite.ResizeBilinearOptions(); opt.Init(o.Bytes, o.Pos)
+            params = [int(opt.AlignCorners()), int(opt.HalfPixelCenters())]
+            ins = ins[:1]
         elif name in ('ABS', 'RELU', 'PRELU'):
             params = []
         else:

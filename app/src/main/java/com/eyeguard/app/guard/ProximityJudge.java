@@ -2,6 +2,8 @@ package com.eyeguard.app.guard;
 
 import com.eyeguard.app.data.Distance;
 import com.eyeguard.app.data.Person;
+import com.eyeguard.app.data.Rules;
+import com.eyeguard.app.data.Stats;
 import com.eyeguard.app.data.Store;
 import com.eyeguard.app.vision.Face;
 import com.eyeguard.app.vision.FaceEngine;
@@ -13,15 +15,19 @@ import java.util.List;
 
 /**
  * Decides, frame by frame, whether any face is closer than it is allowed to be. Faces are followed
- * between frames so the (slower) recognition runs only now and then. While a face is not yet
- * recognised it is judged against every possible person, so protection never waits for recognition.
+ * between frames so the slower recognition runs only now and then. While a face is not yet
+ * recognised it is judged against every possible person's rules, so protection never waits.
  */
 public final class ProximityJudge {
     public static final class Seen {
         public Face face;
         public String label;
+        /** Whose rules apply: a person id, or Stats.EVERYONE; null = nobody (ignored). */
+        public String who;
+        public Person person;
+        public Rules rules;
         public float feet, limit;
-        public boolean tooClose, facing, ignored;
+        public boolean tooClose, facing, ignored, recognised;
     }
 
     public static final class Result {
@@ -40,14 +46,16 @@ public final class ProximityJudge {
     }
 
     private final List<Track> tracks = new ArrayList<>();
-    private static final long RECHECK_MS = 4000, FORGET_MS = 1500;
+    private static final long RECHECK_MS = 3000, FORGET_MS = 1500;
 
     public synchronized void reset() { tracks.clear(); }
 
     public synchronized Result judge(List<Face> faces, ImageSource img, float focalPx, Store st, FaceEngine eng, long now) {
         Result r = new Result();
-        List<Person> people = st.people;
-        // 1. follow faces
+        List<Person> people = new ArrayList<>();
+        for (Person p : st.people) if (!p.faces.isEmpty()) people.add(p);
+
+        // 1. follow faces between frames
         Track[] tf = new Track[faces.size()];
         List<Track> free = new ArrayList<>(tracks);
         for (int i = 0; i < faces.size(); i++) {
@@ -56,7 +64,7 @@ public final class ProximityJudge {
             float bd = Float.MAX_VALUE;
             for (Track t : free) {
                 float d = (float) Math.hypot(t.cx - f.cx(), t.cy - f.cy());
-                if (d < Math.max(t.w, f.width()) * 0.6f && d < bd) { bd = d; best = t; }
+                if (d < Math.max(t.w, f.width()) * 0.7f && d < bd) { bd = d; best = t; }
             }
             if (best == null) { best = new Track(); tracks.add(best); } else free.remove(best);
             best.cx = f.cx(); best.cy = f.cy(); best.w = f.width(); best.lastSeen = now;
@@ -64,63 +72,69 @@ public final class ProximityJudge {
         }
         for (Iterator<Track> it = tracks.iterator(); it.hasNext(); ) if (now - it.next().lastSeen > FORGET_MS) it.remove();
 
-        float maxLimit = st.unknownOn ? st.unknownFt : 0;
-        for (Person p : people) maxLimit = Math.max(maxLimit, p.limitFt);
+        float maxLimit = st.everyone.enabled ? st.everyone.limitFt : 0;
+        for (Person p : people) if (p.rules.enabled) maxLimit = Math.max(maxLimit, p.rules.limitFt);
+        // breaks need to know who is watching even when far away
+        boolean anyBreaks = st.everyone.breakEveryMin > 0;
+        for (Person p : people) anyBreaks |= p.rules.enabled && p.rules.breakEveryMin > 0;
 
         // 2. recognise at most one face per frame: the nearest one that needs it
         if (people.isEmpty()) {
             for (Track t : tf) { t.resolved = true; t.person = null; }
-        } else {
+        } else if (eng != null && img != null) {
             int pick = -1;
             float pd = Float.MAX_VALUE;
             for (int i = 0; i < faces.size(); i++) {
                 Track t = tf[i];
-                if (t.resolved && now - t.lastCheck < RECHECK_MS) continue;
-                float d = Distance.feet(faces.get(i), focalPx, null);
-                if (d < maxLimit * 2.2f && d < pd) { pd = d; pick = i; }
+                Face f = faces.get(i);
+                if (!f.trusted || (t.resolved && now - t.lastCheck < RECHECK_MS)) continue;
+                float d = Distance.feet(f, focalPx, null);
+                if ((anyBreaks || d < maxLimit * 2.5f) && d < pd) { pd = d; pick = i; }
             }
-            if (pick >= 0 && eng != null && img != null) {
-                float[] emb = eng.embed(img, faces.get(pick));
+            if (pick >= 0) {
                 Track t = tf[pick];
-                t.person = st.match(emb, null);
+                t.person = st.match(eng.embed(img, faces.get(pick)));
                 t.resolved = true;
                 t.lastCheck = now;
             }
         }
 
-        // 3. judge
+        // 3. judge each face against the rules that could apply to it
         for (int i = 0; i < faces.size(); i++) {
             Face f = faces.get(i);
             Track t = tf[i];
             Seen s = new Seen();
             s.face = f;
-            s.facing = f.eyesFacing();
+            s.facing = f.eyesFacing() || !f.trusted;
+            s.recognised = t.resolved;
             List<Person> cands = new ArrayList<>();
-            boolean includeUnknown;
+            boolean everyone;
             if (t.resolved) {
-                if (t.person != null) cands.add(t.person);
-                includeUnknown = t.person == null && st.unknownOn;
+                if (t.person != null && t.person.rules.enabled) cands.add(t.person);
+                everyone = t.person == null && st.everyone.enabled;
             } else {
-                cands.addAll(people);
-                includeUnknown = st.unknownOn;
+                for (Person p : people) if (p.rules.enabled) cands.add(p);
+                everyone = st.everyone.enabled;
             }
             float worst = 99f;
             for (Person p : cands) {
                 float d = Distance.feet(f, focalPx, p);
-                float ratio = d / p.limitFt;
-                if (ratio < worst) { worst = ratio; s.feet = d; s.limit = p.limitFt; s.label = p.name; }
+                float ratio = d / p.rules.limitFt;
+                if (ratio < worst) { worst = ratio; s.feet = d; s.limit = p.rules.limitFt; s.rules = p.rules; s.person = p; s.who = p.id; }
             }
-            if (includeUnknown) {
+            if (everyone) {
                 float d = Distance.feet(f, focalPx, null);
-                float ratio = d / st.unknownFt;
-                if (ratio < worst) { worst = ratio; s.feet = d; s.limit = st.unknownFt; s.label = t.resolved ? "Unknown" : "Checking…"; }
+                float ratio = d / st.everyone.limitFt;
+                if (ratio < worst) { worst = ratio; s.feet = d; s.limit = st.everyone.limitFt; s.rules = st.everyone; s.person = null; s.who = Stats.EVERYONE; }
             }
             if (worst >= 99f) {
                 s.ignored = true;
                 s.feet = Distance.feet(f, focalPx, t.person);
-                s.label = t.person != null ? t.person.name : "Unknown (not protected)";
-            } else if (t.resolved && t.person != null) {
-                s.label = t.person.name;
+                s.label = t.person != null ? t.person.name + " (off)" : "Not protected";
+            } else if (t.resolved) {
+                s.label = t.person != null ? t.person.name : "Someone else";
+            } else {
+                s.label = "Checking who…";
             }
             if (st.requireFacing && !s.facing) s.ignored = true;
             s.tooClose = !s.ignored && worst < 1f;

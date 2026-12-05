@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+// Version number comes from the GitHub build number, so every build is newer than the last.
+def vc = (project.findProperty('vc') ?: '1') as Integer
+def keystoreFile = System.getenv('KEYSTORE_FILE')
+
 android {
     namespace 'com.eyeguard.app'
     compileSdk 35
@@ -10,15 +14,26 @@ android {
         applicationId 'com.eyeguard.app'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode vc
+        versionName "2.${vc}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('KEYSTORE_PASS')
+                keyAlias 'eyeguard'
+                keyPassword System.getenv('KEYSTORE_PASS')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            // Signed with the debug key so the APK installs directly for testing.
-            signingConfig signingConfigs.debug
+            // Permanent key (GitHub secret) so updates install over the old version.
+            signingConfig keystoreFile ? signingConfigs.release : signingConfigs.debug
         }
     }
 

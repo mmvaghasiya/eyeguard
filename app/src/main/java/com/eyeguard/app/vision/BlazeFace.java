@@ -6,18 +6,30 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** MediaPipe BlazeFace short-range detector (faces within roughly 2 m of the front camera). */
+/**
+ * MediaPipe BlazeFace detector. Short-range (128 px input) is quick and made for selfie distances;
+ * full-range (192 px) also finds small, partly visible and turned faces anywhere in the frame.
+ */
 public final class BlazeFace {
-    private static final int SIZE = 128, N = 896;
+    private final int SIZE, N;
     private final NnModel model;
-    private final float[] ax = new float[N], ay = new float[N];
+    private final float[] ax, ay;
     private final float[] tmp = new float[3];
-    public float minScore = 0.55f;
+    public float minScore;
 
-    public BlazeFace(NnModel model) {
+    public static BlazeFace shortRange(NnModel m) { return new BlazeFace(m, 128, new int[][]{{16, 2}, {8, 6}}, 0.5f); }
+    public static BlazeFace fullRange(NnModel m) { return new BlazeFace(m, 192, new int[][]{{48, 1}}, 0.55f); }
+
+    private BlazeFace(NnModel model, int size, int[][] layers, float minScore) {
         this.model = model;
+        this.SIZE = size;
+        this.minScore = minScore;
+        int n = 0;
+        for (int[] l : layers) n += l[0] * l[0] * l[1];
+        N = n;
+        ax = new float[N];
+        ay = new float[N];
         int k = 0;
-        int[][] layers = {{16, 2}, {8, 6}}; // grid size, anchors per cell (strides 8 and 16,16,16)
         for (int[] l : layers) {
             int g = l[0];
             for (int y = 0; y < g; y++)
@@ -82,8 +94,8 @@ public final class BlazeFace {
         return weightedNms(raw);
     }
 
-    private static float toX(float n, float off, float s) { return (n * SIZE - off) / s; }
-    private static float toY(float n, float off, float s) { return (n * SIZE - off) / s; }
+    private float toX(float n, float off, float s) { return (n * SIZE - off) / s; }
+    private float toY(float n, float off, float s) { return (n * SIZE - off) / s; }
 
     private static List<Face> weightedNms(List<Face> faces) {
         Collections.sort(faces, (p, q) -> Float.compare(q.score, p.score));

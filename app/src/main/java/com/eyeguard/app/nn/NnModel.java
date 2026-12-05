@@ -17,7 +17,7 @@ import java.util.concurrent.Future;
  */
 public final class NnModel {
     private static final int CONV = 1, DW = 2, ADD = 3, SUB = 4, MUL = 5, ABS = 6, RELU = 7, PRELU = 8,
-            PAD = 9, MAXPOOL = 10, RESHAPE = 11, CONCAT = 12, L2NORM = 13;
+            PAD = 9, MAXPOOL = 10, RESHAPE = 11, CONCAT = 12, L2NORM = 13, RESIZE = 14;
 
     private static final int THREADS = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
     private static ExecutorService pool;
@@ -119,6 +119,7 @@ public final class NnModel {
                 case RESHAPE: System.arraycopy(data[in[0]], 0, data[out[0]], 0, data[out[0]].length); break;
                 case CONCAT: concat(in, out[0], p[0], p[1]); break;
                 case L2NORM: l2norm(in[0], out[0]); break;
+                case RESIZE: resize(in[0], out[0], p[0] != 0, p[1] != 0); break;
                 default: throw new IllegalStateException("op " + opCode[k]);
             }
         }
@@ -297,6 +298,31 @@ public final class NnModel {
             }
         }
         if (a != 0) for (int i = 0; i < o.length; i++) o[i] = act(o[i], a);
+    }
+
+    private void resize(int xi, int oi, boolean align, boolean half) {
+        float[] x = data[xi], o = data[oi];
+        int[] xs = dims4(shapes[xi]), os = dims4(shapes[oi]);
+        int H = xs[1], W = xs[2], C = xs[3], OH = os[1], OW = os[2];
+        float sy = align && OH > 1 ? (H - 1f) / (OH - 1) : (float) H / OH;
+        float sx = align && OW > 1 ? (W - 1f) / (OW - 1) : (float) W / OW;
+        for (int oy = 0; oy < OH; oy++) {
+            float fy = half ? (oy + 0.5f) * sy - 0.5f : oy * sy;
+            int y0 = Math.max((int) Math.floor(fy), 0), y1 = Math.min((int) Math.ceil(fy), H - 1);
+            float wy = fy - (float) Math.floor(fy);
+            for (int ox = 0; ox < OW; ox++) {
+                float fx = half ? (ox + 0.5f) * sx - 0.5f : ox * sx;
+                int x0 = Math.max((int) Math.floor(fx), 0), x1 = Math.min((int) Math.ceil(fx), W - 1);
+                float wx = fx - (float) Math.floor(fx);
+                int a = (y0 * W + x0) * C, b = (y0 * W + x1) * C, c = (y1 * W + x0) * C, d = (y1 * W + x1) * C;
+                int ob = (oy * OW + ox) * C;
+                for (int ch = 0; ch < C; ch++) {
+                    float top = x[a + ch] + (x[b + ch] - x[a + ch]) * wx;
+                    float bot = x[c + ch] + (x[d + ch] - x[c + ch]) * wx;
+                    o[ob + ch] = top + (bot - top) * wy;
+                }
+            }
+        }
     }
 
     private void l2norm(int xi, int oi) {

@@ -2,6 +2,7 @@ package com.eyeguard.app.data;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import android.util.Base64;
 
 import org.json.JSONArray;
@@ -16,25 +17,30 @@ import java.util.UUID;
 
 /** All saved people and settings (kept only on this phone). */
 public final class Store {
-    public static final int MODE_DARK = 0, MODE_LOCK = 1, MODE_DARK_THEN_LOCK = 2;
     public static final float MATCH_THRESHOLD = 0.55f;
     public static final int MAX_FACES = 40;
+    public static final int SPEED_SAVER = 0, SPEED_BALANCED = 1, SPEED_FAST = 2;
 
     private static Store instance;
     private final SharedPreferences sp;
     public final List<Person> people = new ArrayList<>();
+    public final Stats stats;
 
-    public boolean unknownOn = true;
-    public float unknownFt = 1.0f;
-    public int mode = MODE_DARK;
-    public int lockDelaySec = 5;
-    public boolean pauseMedia = true;
-    public boolean requireFacing = true;
+    /** Settings for faces that are not one of the people above. */
+    public Rules everyone = new Rules();
+    public int speed = SPEED_BALANCED;
+    /** Block when the camera is covered, or when a face that was too close slips out of view. */
+    public boolean strict = true;
+    public boolean requireFacing = false;
     public boolean wantRunning = false;
+    public boolean setupDone = false;
     public String pinHash = "";
+    /** Parent recently entered the PIN: settings screens are allowed until this time (elapsedRealtime). */
+    public static volatile long parentUntil;
 
     private Store(Context c) {
         sp = c.getApplicationContext().getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
+        stats = new Stats(sp);
         load();
     }
 
@@ -43,15 +49,27 @@ public final class Store {
         return instance;
     }
 
-    /** Re-read from disk (the service and screens share this object in one process, so rarely needed). */
     public synchronized void load() {
-        unknownOn = sp.getBoolean("unknownOn", true);
-        unknownFt = sp.getFloat("unknownFt", 1.0f);
-        mode = sp.getInt("mode", MODE_DARK);
-        lockDelaySec = sp.getInt("lockDelay", 5);
-        pauseMedia = sp.getBoolean("pauseMedia", true);
-        requireFacing = sp.getBoolean("requireFacing", true);
+        int legacyMode = sp.getInt("mode", Rules.DARK);
+        Rules legacy = new Rules();
+        legacy.action = legacyMode;
+        legacy.pauseMedia = sp.getBoolean("pauseMedia", true);
+        legacy.lockDelaySec = sp.getInt("lockDelay", 5);
+        try {
+            if (sp.contains("everyone")) everyone = Rules.fromJson(new JSONObject(sp.getString("everyone", "{}")), legacy);
+            else {
+                everyone = legacy;
+                everyone.enabled = sp.getBoolean("unknownOn", true);
+                everyone.limitFt = sp.getFloat("unknownFt", 1.0f);
+            }
+        } catch (Exception e) {
+            everyone = legacy;
+        }
+        speed = sp.getInt("speed", SPEED_BALANCED);
+        strict = sp.getBoolean("strict", true);
+        requireFacing = sp.getBoolean("requireFacing2", false);
         wantRunning = sp.getBoolean("wantRunning", false);
+        setupDone = sp.getBoolean("setupDone", false);
         pinHash = sp.getString("pin", "");
         people.clear();
         try {
@@ -61,9 +79,12 @@ public final class Store {
                 Person p = new Person();
                 p.id = o.getString("id");
                 p.name = o.optString("name");
-                p.limitFt = (float) o.optDouble("limit", 1.5);
+                Rules def = Rules.fromJson(legacy.toJson(), legacy);
+                def.limitFt = (float) o.optDouble("limit", 1.5);
+                p.rules = Rules.fromJson(o.optJSONObject("rules"), def);
                 p.kEye = (float) o.optDouble("kEye", 0);
                 p.kFace = (float) o.optDouble("kFace", 0);
+                p.kMouth = (float) o.optDouble("kMouth", 0);
                 JSONArray fs = o.optJSONArray("faces");
                 if (fs != null) for (int j = 0; j < fs.length(); j++) p.faces.add(decode(fs.getString(j)));
                 people.add(p);
@@ -79,9 +100,10 @@ public final class Store {
                 JSONObject o = new JSONObject();
                 o.put("id", p.id);
                 o.put("name", p.name);
-                o.put("limit", p.limitFt);
+                o.put("rules", p.rules.toJson());
                 o.put("kEye", p.kEye);
                 o.put("kFace", p.kFace);
+                o.put("kMouth", p.kMouth);
                 JSONArray fs = new JSONArray();
                 for (float[] f : p.faces) fs.put(encode(f));
                 o.put("faces", fs);
@@ -89,13 +111,12 @@ public final class Store {
             }
             sp.edit()
                     .putString("people", arr.toString())
-                    .putBoolean("unknownOn", unknownOn)
-                    .putFloat("unknownFt", unknownFt)
-                    .putInt("mode", mode)
-                    .putInt("lockDelay", lockDelaySec)
-                    .putBoolean("pauseMedia", pauseMedia)
-                    .putBoolean("requireFacing", requireFacing)
+                    .putString("everyone", everyone.toJson().toString())
+                    .putInt("speed", speed)
+                    .putBoolean("strict", strict)
+                    .putBoolean("requireFacing2", requireFacing)
                     .putBoolean("wantRunning", wantRunning)
+                    .putBoolean("setupDone", setupDone)
                     .putString("pin", pinHash)
                     .apply();
         } catch (Exception ignored) {
@@ -105,12 +126,15 @@ public final class Store {
     public synchronized Person newPerson() {
         Person p = new Person();
         p.id = UUID.randomUUID().toString();
-        p.name = "Person " + (people.size() + 1);
+        p.name = "Child " + (people.size() + 1);
+        p.rules.limitFt = 1.5f;
+        p.rules.action = everyone.action;
         people.add(p);
         return p;
     }
 
     public synchronized Person find(String id) {
+        if (id == null) return null;
         for (Person p : people) if (p.id.equals(id)) return p;
         return null;
     }
@@ -118,7 +142,7 @@ public final class Store {
     public synchronized void remove(Person p) { people.remove(p); }
 
     /** Best matching saved person for a face vector, or null when it is nobody we know. */
-    public synchronized Person match(float[] emb, float[] bestScoreOut) {
+    public synchronized Person match(float[] emb) {
         Person best = null;
         float bs = -1;
         for (Person p : people)
@@ -126,8 +150,13 @@ public final class Store {
                 float s = com.eyeguard.app.vision.FaceEmbedder.cosine(emb, f);
                 if (s > bs) { bs = s; best = p; }
             }
-        if (bestScoreOut != null) bestScoreOut[0] = bs;
         return bs >= MATCH_THRESHOLD ? best : null;
+    }
+
+    public boolean anythingProtected() {
+        if (everyone.enabled) return true;
+        for (Person p : people) if (p.rules.enabled) return true;
+        return false;
     }
 
     public boolean hasPin() { return pinHash != null && !pinHash.isEmpty(); }
@@ -135,6 +164,10 @@ public final class Store {
     public boolean checkPin(String pin) { return hash(pin).equals(pinHash); }
 
     public void setPin(String pin) { pinHash = pin == null || pin.isEmpty() ? "" : hash(pin); save(); }
+
+    public static void parentUnlocked(long ms) { parentUntil = SystemClock.elapsedRealtime() + ms; }
+
+    public boolean parentActive() { return !hasPin() || SystemClock.elapsedRealtime() < parentUntil; }
 
     private static String hash(String s) {
         try {
