@@ -50,6 +50,15 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest EyeGuard.apk version.json --title "EyeGuard 2.${VC}" \
             --notes "Built from ${GITHUB_SHA::7}. Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
+      - name: Publish to the public eyeguard-releases repo (phones download updates from here; no code)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::warning::RELEASES_TOKEN secret not set - phones can't auto-update yet."; exit 0; fi
+          R=${{ github.repository_owner }}/eyeguard-releases
+          gh release delete latest -R "$R" --yes --cleanup-tag || true
+          gh release create latest EyeGuard.apk version.json -R "$R" --title "EyeGuard 2.${VC}" \
+            --notes "Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
       - name: Keep a copy on the apk branch
         run: |
           mkdir /tmp/apk && cp EyeGuard.apk version.json /tmp/apk/

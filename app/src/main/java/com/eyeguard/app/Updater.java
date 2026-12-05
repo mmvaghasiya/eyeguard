@@ -24,7 +24,7 @@ import java.net.URL;
  * Android only accepts an update signed with the same key, so nobody else can replace the app.
  */
 public final class Updater {
-    public static final String BASE = "https://github.com/mmvaghasiya/eyeguard/releases/download/latest/";
+    public static final String BASE = "https://github.com/mmvaghasiya/eyeguard-releases/releases/download/latest/";
     private static final long EVERY_MS = 6L * 3600 * 1000;
     private static volatile boolean busy;
     public static volatile String lastMessage = "";
