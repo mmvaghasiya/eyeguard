@@ -92,7 +92,7 @@ jobs:
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then exit 0; fi
-          mkdir /tmp/store && cp EyeSafeKids-play.aab play/icon-512.png play/feature-graphic.png version.json /tmp/store/
+          mkdir /tmp/store && cp EyeSafeKids-play.aab play/icon-512.png play/feature-graphic.png play/screenshots/*.jpg version.json /tmp/store/
           cd /tmp/store && git init -q -b store
           git -c user.name=ci -c user.email=ci@localhost add .
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Store files 3.${VC}"
