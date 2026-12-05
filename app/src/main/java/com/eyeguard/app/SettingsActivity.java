@@ -93,10 +93,13 @@ public final class SettingsActivity extends Activity {
                 {"📷", "Camera"}, {"🌙", "Darken over other apps"}, {"🔔", "Notification"},
                 {"🧰", "Always on + tamper protection"}, {"🔒", "Block uninstalling"},
                 {"🔋", "Run in background"}, {"⬆️", "Automatic updates"}};
+        boolean firstRow = true;
         for (int i = 0; i < Perms.COUNT; i++) {
             final int which = i;
+            if (!Perms.available(this, i)) continue;
             boolean ok = Perms.ok(this, i);
-            if (i > 0) Ui.divider(this, pm);
+            if (!firstRow) Ui.divider(this, pm);
+            firstRow = false;
             TextView state = Ui.text(this, null, ok ? "On ✓" : "Turn on", 14, ok ? Ui.PRIMARY : Ui.WARN, true);
             Ui.row(this, pm, Ui.icon(this, items[i][0], ok ? Ui.PRIMARY_SOFT : Ui.WARN_SOFT, 40), items[i][1], null, state,
                     ok ? null : v -> Perms.request(this, which));

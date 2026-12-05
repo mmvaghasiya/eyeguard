@@ -26,11 +26,18 @@ public final class Perms {
             case CAMERA: return c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
             case OVERLAY: return Settings.canDrawOverlays(c);
             case NOTIFY: return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
-            case TAMPER: return TamperGuard.isOn() || accessibilityEnabled(c);
+            case TAMPER: return !available(c, TAMPER) || TamperGuard.isOn() || accessibilityEnabled(c);
             case ADMIN: return ((DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE)).isAdminActive(admin(c));
             case BATTERY: return ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName());
             case UPDATES: return !Updater.enabled(c) || c.getPackageManager().canRequestPackageInstalls();
         }
+        return true;
+    }
+
+    /** Tamper protection exists only in the Play edition; self-update only in the direct edition. */
+    public static boolean available(Context c, int which) {
+        if (which == TAMPER) return c.getResources().getBoolean(R.bool.has_tamper);
+        if (which == UPDATES) return Updater.enabled(c);
         return true;
     }
 

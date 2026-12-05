@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition only: tamper protection uses the Accessibility service, which Play Protect
+     blocks for apps installed outside the Play Store in India. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name="com.eyeguard.app.guard.TamperGuard"
+            android:exported="true"
+            android:label="Eye Safe Kids protection"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/tamper_guard" />
+        </service>
+    </application>
+</manifest>

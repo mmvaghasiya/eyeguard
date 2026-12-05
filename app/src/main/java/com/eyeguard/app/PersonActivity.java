@@ -117,8 +117,9 @@ public final class PersonActivity extends Activity {
             for (int i = 0; i < DELAYS.length; i++) { lbl[i] = DELAYS[i] + " s"; if (DELAYS[i] == rules.lockDelaySec) sel = i; }
             Ui.choices(this, a, lbl, sel, i -> { rules.lockDelaySec = DELAYS[i]; save(); });
         }
-        if ((rules.action == Rules.LOCK || rules.action == Rules.DARK_THEN_LOCK) && !Perms.ok(this, Perms.TAMPER) && !Perms.ok(this, Perms.ADMIN))
-            Ui.button(this, a, "⚠ Allow Eye Safe Kids to lock the screen", Ui.WARN_SOFT, Ui.WARN, v -> Perms.request(this, Perms.TAMPER));
+        if ((rules.action == Rules.LOCK || rules.action == Rules.DARK_THEN_LOCK) && !com.eyeguard.app.guard.TamperGuard.isOn() && !Perms.ok(this, Perms.ADMIN))
+            Ui.button(this, a, "⚠ Allow Eye Safe Kids to lock the screen", Ui.WARN_SOFT, Ui.WARN,
+                    v -> Perms.request(this, Perms.available(this, Perms.TAMPER) ? Perms.TAMPER : Perms.ADMIN));
         if (rules.blocksScreen()) {
         Ui.divider(this, a);
         Ui.switchRow(this, a, "⏯️", Ui.BLUE_SOFT, "Pause videos", "YouTube, Netflix and music pause while dark",

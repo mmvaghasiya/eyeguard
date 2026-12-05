@@ -2,4 +2,5 @@
 <!-- Google Play edition: Play installs updates. -->
 <resources>
     <bool name="self_update">false</bool>
+    <bool name="has_tamper">true</bool>
 </resources>
