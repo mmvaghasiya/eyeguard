@@ -34,8 +34,8 @@ import java.util.List;
 public final class PersonActivity extends Activity {
     public static final String EVERYONE = Stats.EVERYONE;
     private static final int PICK = 5;
-    private static final int[] BREAK_MIN = {0, 15, 20, 30, 45, 60};
-    private static final int[] BREAK_SEC = {20, 40, 60};
+    private static final int[] BREAK_MIN = {0, 10, 15, 20, 30, 45, 60, 90};
+    private static final int[] BREAK_SEC = {10, 20, 30, 60};
     private static final int[] DELAYS = {3, 5, 10, 20};
     private Store st;
     private Person p;
@@ -83,15 +83,15 @@ public final class PersonActivity extends Activity {
 
         LinearLayout on = Ui.card(this, body);
         Ui.switchRow(this, on, rules.enabled ? "🛡️" : "⏸️", Ui.PRIMARY_SOFT,
-                everyone ? "Protect everyone else" : "Protect " + p.name,
-                rules.enabled ? "On" : "Off — no limits for " + (everyone ? "other faces" : p.name), rules.enabled,
+                everyone ? L.t("Protect everyone else") : L.f("Protect %s", p.name),
+                rules.enabled ? L.t("On") : L.f("Off — no limits for %s", everyone ? L.t("other faces") : p.name), rules.enabled,
                 (s, v) -> { rules.enabled = v; save(); build(); });
         if (!rules.enabled) { footer(body); return; }
 
         if (!everyone && getIntent().getBooleanExtra("new", false) && p.faces.isEmpty()) {
             LinearLayout tip = Ui.card(this, body);
             tip.setBackground(Ui.round(Ui.PRIMARY_SOFT, Ui.dp(this, 22)));
-            Ui.title(this, tip, "Next: add " + p.name + "'s face");
+            Ui.title(this, tip, L.f("Next: add %s's face", p.name));
             Ui.note(this, tip, "Scroll down to 'Face' and scan it with the camera. Then calibrate the distance.");
         }
 
@@ -128,25 +128,47 @@ public final class PersonActivity extends Activity {
 
         Ui.section(this, body, "Eye breaks");
         LinearLayout br = Ui.card(this, body);
-        Ui.note(this, br, "20-20-20 rule: after some screen time, a short forced break to look far away. Eye doctors recommend every 20 minutes.");
-        String[] lb = new String[BREAK_MIN.length];
-        int sel = 0;
-        for (int i = 0; i < BREAK_MIN.length; i++) { lb[i] = BREAK_MIN[i] == 0 ? "Off" : "Every " + BREAK_MIN[i] + " min"; if (BREAK_MIN[i] == rules.breakEveryMin) sel = i; }
-        Ui.choices(this, br, lb, sel, i -> { rules.breakEveryMin = BREAK_MIN[i]; save(); build(); });
+        Ui.note(this, br, "20-20-20 rule: after some screen time, a short break to look far away. Eye doctors recommend every 20 minutes.");
+        String[] lb = new String[BREAK_MIN.length + 1];
+        int sel = BREAK_MIN.length; // custom
+        for (int i = 0; i < BREAK_MIN.length; i++) {
+            lb[i] = BREAK_MIN[i] == 0 ? L.t("Off") : L.f("%d min", BREAK_MIN[i]);
+            if (BREAK_MIN[i] == rules.breakEveryMin) sel = i;
+        }
+        lb[BREAK_MIN.length] = sel == BREAK_MIN.length ? L.f("Custom: %d min", rules.breakEveryMin) : L.t("Custom…");
+        Ui.choices(this, br, lb, sel, i -> {
+            if (i < BREAK_MIN.length) { rules.breakEveryMin = BREAK_MIN[i]; save(); build(); return; }
+            Ui.askNumber(this, "Break every how many minutes?", "5 – 180", rules.breakEveryMin > 0 ? rules.breakEveryMin : 20, x -> {
+                rules.breakEveryMin = Math.max(5, Math.min(180, Math.round(x)));
+                save();
+                build();
+            });
+        });
         if (rules.breakEveryMin > 0) {
             Ui.note(this, br, "Break length:");
-            String[] ls = new String[BREAK_SEC.length];
-            int s2 = 0;
-            for (int i = 0; i < BREAK_SEC.length; i++) { ls[i] = BREAK_SEC[i] + " s"; if (BREAK_SEC[i] == rules.breakSec) s2 = i; }
-            Ui.choices(this, br, ls, s2, i -> { rules.breakSec = BREAK_SEC[i]; save(); });
+            String[] ls = new String[BREAK_SEC.length + 1];
+            int s2 = BREAK_SEC.length;
+            for (int i = 0; i < BREAK_SEC.length; i++) { ls[i] = L.f("%d sec", BREAK_SEC[i]); if (BREAK_SEC[i] == rules.breakSec) s2 = i; }
+            ls[BREAK_SEC.length] = s2 == BREAK_SEC.length ? L.f("Custom: %d sec", rules.breakSec) : L.t("Custom…");
+            Ui.choices(this, br, ls, s2, i -> {
+                if (i < BREAK_SEC.length) { rules.breakSec = BREAK_SEC[i]; save(); build(); return; }
+                Ui.askNumber(this, "Break length in seconds?", "5 – 300", rules.breakSec, x -> {
+                    rules.breakSec = Math.max(5, Math.min(300, Math.round(x)));
+                    save();
+                    build();
+                });
+            });
             if (everyone) Ui.note(this, br, "For 'everyone else', breaks count time from any unknown face.");
         }
+        Ui.divider(this, br);
+        Ui.switchRow(this, br, "\uD83D\uDCA1", Ui.WARN_SOFT, "Dark-room reminder", "Ask to switch on a light when watching in the dark",
+                rules.darkRoom, (sw, v) -> { rules.darkRoom = v; save(); });
 
         if (!everyone) {
             Ui.section(this, body, "Face");
             LinearLayout f = Ui.card(this, body);
             Ui.row(this, f, Ui.icon(this, "📸", Ui.PINK_SOFT, 44), "Scan face with camera",
-                    p.faces.isEmpty() ? "Not added yet — takes 10 seconds" : p.faces.size() + " face samples saved", null,
+                    p.faces.isEmpty() ? L.t("Not added yet — takes 10 seconds") : L.f("%d face samples saved", p.faces.size()), null,
                     v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_ENROLL).putExtra("id", p.id)));
             Ui.divider(this, f);
             Ui.row(this, f, Ui.icon(this, "🖼️", Ui.BLUE_SOFT, 44), "Add photos from gallery",
@@ -154,12 +176,12 @@ public final class PersonActivity extends Activity {
                         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                         i.setType("image/*");
                         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                        startActivityForResult(Intent.createChooser(i, "Choose face photos"), PICK);
+                        startActivityForResult(Intent.createChooser(i, L.t("Choose face photos")), PICK);
                     });
             Ui.divider(this, f);
             Ui.row(this, f, Ui.icon(this, "📐", Ui.PRIMARY_SOFT, 44),
                     p.calibrated() ? "Distance calibrated ✓" : "Calibrate distance",
-                    p.calibrated() ? "Tap to measure again" : "Recommended: makes distance accurate for " + p.name, null,
+                    p.calibrated() ? L.t("Tap to measure again") : L.f("Recommended: makes distance accurate for %s", p.name), null,
                     v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_CALIBRATE).putExtra("id", p.id)));
         }
         footer(body);
@@ -169,13 +191,13 @@ public final class PersonActivity extends Activity {
         if (everyone) return;
         Ui.space(this, body, 8);
         if (!p.faces.isEmpty()) Ui.button(this, body, "Clear face samples", Ui.PRIMARY_SOFT, Ui.PRIMARY_DARK, v ->
-                new AlertDialog.Builder(this).setMessage("Remove all saved face samples and calibration for " + p.name + "?")
-                        .setPositiveButton("Remove", (dd, w) -> { p.faces.clear(); p.kEye = p.kFace = p.kMouth = 0; save(); build(); })
-                        .setNegativeButton("Cancel", null).show());
-        Ui.button(this, body, "Delete " + p.name, Ui.DANGER_SOFT, Ui.DANGER, v ->
-                new AlertDialog.Builder(this).setMessage("Delete " + p.name + " and all their settings?")
-                        .setPositiveButton("Delete", (dd, w) -> { st.remove(p); save(); finish(); })
-                        .setNegativeButton("Cancel", null).show());
+                new AlertDialog.Builder(this).setMessage(L.f("Remove all saved face samples and calibration for %s?", p.name))
+                        .setPositiveButton(L.t("Remove"), (dd, w) -> { p.faces.clear(); p.kEye = p.kFace = p.kMouth = 0; save(); build(); })
+                        .setNegativeButton(L.t("Cancel"), null).show());
+        Ui.button(this, body, L.f("Delete %s", p.name), Ui.DANGER_SOFT, Ui.DANGER, v ->
+                new AlertDialog.Builder(this).setMessage(L.f("Delete %s and all their settings?", p.name))
+                        .setPositiveButton(L.t("Delete"), (dd, w) -> { st.remove(p); save(); finish(); })
+                        .setNegativeButton(L.t("Cancel"), null).show());
     }
 
     // ---------------------------------------------------------------- gallery photos
@@ -190,7 +212,7 @@ public final class PersonActivity extends Activity {
             for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) uris.add(data.getData());
         if (uris.isEmpty()) return;
-        final ProgressDialog pd = ProgressDialog.show(this, null, "Finding faces…", true);
+        final ProgressDialog pd = ProgressDialog.show(this, null, L.t("Finding faces…"), true);
         final Person target = p;
         new Thread(() -> {
             int added = 0, missed = 0;
@@ -214,7 +236,7 @@ public final class PersonActivity extends Activity {
             final int a = added, ms = missed;
             runOnUiThread(() -> {
                 try { pd.dismiss(); } catch (Exception ignored) {}
-                Toast.makeText(this, ms < 0 ? "Could not read photos" : ("Added " + a + " photo(s)" + (ms > 0 ? ", no clear face in " + ms : "")),
+                Toast.makeText(this, ms < 0 ? L.t("Could not read photos") : (L.f("Added %d photo(s)", a) + (ms > 0 ? L.f(", no clear face in %d", ms) : "")),
                         Toast.LENGTH_LONG).show();
                 build();
             });

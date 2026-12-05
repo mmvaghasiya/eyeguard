@@ -57,6 +57,8 @@ public final class Ui {
         root.setBackgroundColor(BG);
         root.setFitsSystemWindows(true);
         root.addView(sv);
+        L.init(a);
+        L.applyDirection(root);
         a.setContentView(root);
         lightBars(a, BG);
         if (back) {
@@ -112,7 +114,7 @@ public final class Ui {
 
     public static TextView text(Context c, ViewGroup parent, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
-        t.setText(s);
+        t.setText(L.t(s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
@@ -329,8 +331,8 @@ public final class Ui {
         bar.setProgressTintList(ColorStateList.valueOf(PRIMARY));
         bar.setThumbTintList(ColorStateList.valueOf(PRIMARY));
         final Runnable refresh = () -> {
-            big.setText(ft(val[0]) + " ft");
-            cm.setText(Math.round(val[0] * 30.48f) + " cm  ·  tap to type");
+            big.setText(ft(val[0]) + " " + L.t("ft"));
+            cm.setText(Math.round(val[0] * 30.48f) + " cm  ·  " + L.t("tap to type"));
             bar.setProgress(Math.round((val[0] - 0.5f) * 10));
         };
         TextView minus = roundButton(a, "−", v -> { val[0] = clamp(val[0] - 0.1f); refresh.run(); sink.set(val[0]); });
@@ -345,7 +347,7 @@ public final class Ui {
                 if (!user) return;
                 val[0] = clamp(0.5f + p / 10f);
                 big.setText(ft(val[0]) + " ft");
-                cm.setText(Math.round(val[0] * 30.48f) + " cm  ·  tap to type");
+                cm.setText(Math.round(val[0] * 30.48f) + " cm  ·  " + L.t("tap to type"));
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) { sink.set(val[0]); }
@@ -377,14 +379,14 @@ public final class Ui {
     public static void askNumber(Activity a, String title, String hint, float initial, FloatSink sink) {
         final EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        e.setHint(hint);
+        e.setHint(L.t(hint));
         e.setText(ft(initial));
         e.setSelectAllOnFocus(true);
-        new AlertDialog.Builder(a).setTitle(title).setView(pad(a, e))
-                .setPositiveButton("OK", (d, w) -> {
+        new AlertDialog.Builder(a).setTitle(L.t(title)).setView(pad(a, e))
+                .setPositiveButton(L.t("OK"), (d, w) -> {
                     try { sink.set(Float.parseFloat(e.getText().toString().trim().replace(',', '.'))); } catch (Exception ignored) {}
                 })
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton(L.t("Cancel"), null).show();
     }
 
     public static void askText(Activity a, String title, String initial, boolean pin, TextSink sink) {
@@ -393,9 +395,9 @@ public final class Ui {
         else e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         e.setText(initial);
         e.setSelectAllOnFocus(true);
-        AlertDialog d = new AlertDialog.Builder(a).setTitle(title).setView(pad(a, e))
-                .setPositiveButton("OK", (dd, w) -> sink.set(e.getText().toString().trim()))
-                .setNegativeButton("Cancel", null).create();
+        AlertDialog d = new AlertDialog.Builder(a).setTitle(L.t(title)).setView(pad(a, e))
+                .setPositiveButton(L.t("OK"), (dd, w) -> sink.set(e.getText().toString().trim()))
+                .setNegativeButton(L.t("Cancel"), null).create();
         d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         d.show();
     }

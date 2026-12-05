@@ -72,6 +72,7 @@ public final class ProximityJudge {
         }
         for (Iterator<Track> it = tracks.iterator(); it.hasNext(); ) if (now - it.next().lastSeen > FORGET_MS) it.remove();
 
+        final float margin = st.sensitivityMargin();
         float maxLimit = st.everyone.enabled ? st.everyone.limitFt : 0;
         for (Person p : people) if (p.rules.enabled) maxLimit = Math.max(maxLimit, p.rules.limitFt);
         // breaks need to know who is watching even when far away
@@ -119,12 +120,12 @@ public final class ProximityJudge {
             float worst = 99f;
             for (Person p : cands) {
                 float d = Distance.feet(f, focalPx, p);
-                float ratio = d / p.rules.limitFt;
+                float ratio = d / (p.rules.limitFt * margin);
                 if (ratio < worst) { worst = ratio; s.feet = d; s.limit = p.rules.limitFt; s.rules = p.rules; s.person = p; s.who = p.id; }
             }
             if (everyone) {
                 float d = Distance.feet(f, focalPx, null);
-                float ratio = d / st.everyone.limitFt;
+                float ratio = d / (st.everyone.limitFt * margin);
                 if (ratio < worst) { worst = ratio; s.feet = d; s.limit = st.everyone.limitFt; s.rules = st.everyone; s.person = null; s.who = Stats.EVERYONE; }
             }
             if (worst >= 99f) {

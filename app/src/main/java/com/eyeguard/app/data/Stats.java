@@ -72,6 +72,6 @@ public final class Stats {
 
     public static String minutes(long ms) {
         long m = ms / 60000;
-        return m >= 60 ? (m / 60) + " h " + (m % 60) + " min" : m + " min";
+        return m >= 60 ? com.eyeguard.app.L.f("%d h %d min", m / 60, m % 60) : com.eyeguard.app.L.f("%d min", m);
     }
 }

@@ -96,34 +96,33 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         getWindow().setStatusBarColor(Color.BLACK);
 
         if (mode == MODE_TEST) {
-            big.setText("Distance test");
-            info.setText("Hold the phone like normal. Each face shows its name, distance and safe limit.");
-            action.setText("Done");
+            big.setText(L.t("Distance test"));
+            info.setText(L.t("Hold the phone like normal. Each face shows its name, distance and safe limit."));
+            action.setText(L.t("Done"));
         } else if (mode == MODE_ENROLL) {
-            big.setText("Scan " + person.name + "'s face");
-            info.setText("Only " + person.name + " in view. Look at the screen and slowly turn the head a little left, right, up and down.");
-            action.setText("Start scan");
+            big.setText(L.f("Scan %s's face", person.name));
+            info.setText(L.f("Only %s in view. Look at the screen and slowly turn the head a little left, right, up and down.", person.name));
+            action.setText(L.t("Start scan"));
         } else {
-            big.setText("Calibrate " + person.name);
+            big.setText(L.f("Calibrate %s", person.name));
             setCalibInfo();
-            action.setText("I'm holding it at " + Ui.ft(calibFt) + " ft — measure");
+            action.setText(L.f("I'm holding it at %s ft — measure", Ui.ft(calibFt)));
         }
         cam = new FrontCamera(this, this);
         try {
             eng = FaceEngine.get(n -> getAssets().open(n));
         } catch (Exception e) {
-            info.setText("Model files are missing from the app.");
+            info.setText(L.t("Model files are missing from the app."));
         }
     }
 
     private void setCalibInfo() {
-        info.setText("1. Measure " + Ui.ft(calibFt) + " ft (" + Math.round(calibFt * 30.48f) + " cm) from " + person.name
-                + "'s eyes to the phone screen with a tape or ruler.\n2. Hold the phone there, looking straight at the screen.\n3. Tap the button and stay still for 3 seconds.\n"
-                + "Tap here to use a different distance.");
+        info.setText(L.f("1. Measure %s ft (%d cm) from %s's eyes to the phone screen with a tape or ruler.\n2. Hold the phone there, looking straight at the screen.\n3. Tap the button and stay still for 3 seconds.\nTap here to use a different distance.",
+                Ui.ft(calibFt), Math.round(calibFt * 30.48f), person.name));
         info.setOnClickListener(v -> Ui.askNumber(this, "Distance you will hold the phone (ft)", "e.g. 1 or 1.5", calibFt, x -> {
             calibFt = Math.max(0.5f, Math.min(4f, x));
             setCalibInfo();
-            action.setText("I'm holding it at " + Ui.ft(calibFt) + " ft — measure");
+            action.setText(L.f("I'm holding it at %s ft — measure", Ui.ft(calibFt)));
         }));
     }
 
@@ -162,12 +161,12 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         bar.setVisibility(View.VISIBLE);
         bar.setProgress(0);
         action.setEnabled(false);
-        action.setText(mode == MODE_ENROLL ? "Scanning…" : "Measuring… hold still");
+        action.setText(L.t(mode == MODE_ENROLL ? "Scanning…" : "Measuring… hold still"));
     }
 
     @Override
     public void onCameraLost(String why) {
-        runOnUiThread(() -> info.setText("Camera: " + why + " — retrying…"));
+        runOnUiThread(() -> info.setText(L.t("Camera") + ": " + why + " — " + L.t("retrying…")));
         h.postDelayed(() -> { if (!isFinishing() && cam != null) cam.start(); }, 800);
     }
 
@@ -185,10 +184,10 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         if (mode == MODE_TEST) {
             ProximityJudge.Result r = judge.judge(faces, frame, c.focalPx, st, eng, now);
             for (ProximityJudge.Seen s : r.seen) {
-                String lbl = s.label + "  " + Ui.ft(s.feet) + " ft" + (s.ignored ? (s.facing ? "" : " (not facing)") : " / limit " + Ui.ft(s.limit));
+                String lbl = L.t(s.label) + "  " + Ui.ft(s.feet) + " " + L.t("ft") + (s.ignored ? (s.facing ? "" : " " + L.t("(not facing)")) : " / " + L.t("limit") + " " + Ui.ft(s.limit));
                 boxes.add(box(s.face, fw, sx, lbl, s.tooClose ? 0xFFFF4D4D : (s.ignored ? Color.GRAY : 0xFF2EE6B0)));
             }
-            status = r.seen.isEmpty() ? "No face" : (r.tooClose ? "🔴 Too close — screen would go dark" : "🟢 Safe distance");
+            status = L.t(r.seen.isEmpty() ? "No face" : (r.tooClose ? "🔴 Too close — screen would go dark" : "🟢 Safe distance"));
         } else {
             Face best = null;
             for (Face f : faces) if (best == null || f.width() > best.width()) best = f;
@@ -196,8 +195,8 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
                 float ft = Distance.feet(best, c.focalPx, mode == MODE_CALIBRATE ? null : person);
                 boxes.add(box(best, fw, sx, Ui.ft(ft) + " ft", 0xFF00E5A8));
             }
-            if (faces.size() > 1) status = "More than one face — only " + person.name + " please";
-            else if (best == null) status = "Looking for a face…";
+            if (faces.size() > 1) status = L.f("More than one face — only %s please", person.name);
+            else if (best == null) status = L.t("Looking for a face…");
             if (measuring && best != null && faces.size() == 1 && best.score > 0.75f) {
                 if (mode == MODE_ENROLL) collectEnroll(frame, best);
                 else collectCalib(frame, best, c.focalPx);
@@ -250,8 +249,8 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
                     while (person.faces.size() > Store.MAX_FACES) person.faces.remove(0);
                     st.save();
                 }
-                msg = ok ? "Saved " + newFaces.size() + " face samples for " + person.name + " ✓"
-                        : "Not enough clear views. Use good light, face the screen, and try again.";
+                msg = ok ? L.f("Saved %d face samples for %s ✓", newFaces.size(), person.name)
+                        : L.t("Not enough clear views. Use good light, face the screen, and try again.");
             } else {
                 ok = eyeAngles.size() >= 8;
                 if (ok) {
@@ -260,7 +259,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
                     float eyeMm = kEye * 304.8f;
                     if (eyeMm < 38 || eyeMm > 85) {
                         ok = false;
-                        msg = String.format(Locale.US, "That measured an eye spacing of %.0f mm, which is not realistic. Check the distance and try again.", eyeMm);
+                        msg = L.f("That measured an eye spacing of %.0f mm, which is not realistic. Check the distance and try again.", eyeMm);
                     } else {
                         person.kEye = kEye;
                         person.kFace = kFace;
@@ -268,22 +267,22 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
                         person.faces.addAll(newFaces);
                         while (person.faces.size() > Store.MAX_FACES) person.faces.remove(0);
                         st.save();
-                        msg = String.format(Locale.US, "Calibrated ✓  (eye spacing about %.0f mm). Distances for %s are now personal.", eyeMm, person.name);
+                        msg = L.f("Calibrated ✓  (eye spacing about %.0f mm). Distances for %s are now personal.", eyeMm, person.name);
                     }
                 } else {
-                    msg = "Couldn't see the face straight-on long enough. Look straight at the screen and try again.";
+                    msg = L.t("Couldn't see the face straight-on long enough. Look straight at the screen and try again.");
                 }
             }
         }
         final boolean success = ok;
         runOnUiThread(() -> {
-            big.setText(success ? "Done" : "Try again");
+            big.setText(L.t(success ? "Done" : "Try again"));
             info.setText(msg);
             info.setOnClickListener(null);
             bar.setVisibility(View.GONE);
             action.setEnabled(true);
-            if (success) { action.setText("Finish"); action.setOnClickListener(v -> finish()); }
-            else action.setText(mode == MODE_ENROLL ? "Start scan" : "Measure again");
+            if (success) { action.setText(L.t("Finish")); action.setOnClickListener(v -> finish()); }
+            else action.setText(L.t(mode == MODE_ENROLL ? "Start scan" : "Measure again"));
         });
     }
 
@@ -332,7 +331,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         protected void onDraw(Canvas c) {
             if (bmp == null) {
                 text.setTextAlign(Paint.Align.CENTER);
-                c.drawText("Starting camera…", getWidth() / 2f, getHeight() / 2f, text);
+                c.drawText(L.t("Starting camera…"), getWidth() / 2f, getHeight() / 2f, text);
                 text.setTextAlign(Paint.Align.LEFT);
                 return;
             }

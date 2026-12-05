@@ -65,6 +65,12 @@ public final class MainActivity extends Activity {
         Ui.text(this, ht, "Eye Safe Kids", 28, Ui.INK, true);
         Ui.note(this, ht, "Healthy screen distance for kids");
         head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView help = Ui.icon(this, "?", Color.WHITE, 46);
+        help.setTextColor(Ui.PRIMARY_DARK);
+        help.setElevation(Ui.dp(this, 2));
+        help.setOnClickListener(v -> startActivity(new Intent(this, HelpActivity.class)));
+        head.addView(help);
+        ((LinearLayout.LayoutParams) help.getLayoutParams()).rightMargin = Ui.dp(this, 10);
         TextView gear = Ui.icon(this, parent ? "⚙️" : "🔒", Color.WHITE, 46);
         gear.setElevation(Ui.dp(this, 2));
         gear.setOnClickListener(v -> { if (st.parentActive()) open(SettingsActivity.class); else askPin(); });
@@ -94,7 +100,7 @@ public final class MainActivity extends Activity {
             w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
             Ui.row(this, w, Ui.icon(this, "⚠️", Color.WHITE, 44), "Finish setup",
                     "Some permissions are missing, so protection may not work everywhere.", null,
-                    v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 1)));
+                    v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 3)));
         }
 
         today(body);
@@ -136,7 +142,7 @@ public final class MainActivity extends Activity {
                     "Hand the phone back to your child", null, v -> { Store.parentUntil = 0; build(); });
         }
         Ui.space(this, body, 10);
-        Ui.note(this, body, "Version " + Updater.installedName(this) + " · updates install automatically").setGravity(Gravity.CENTER);
+        Ui.note(this, body, L.f("Version %s", Updater.installedName(this)) + (Updater.enabled(this) ? " · " + L.t("updates install automatically") : "")).setGravity(Gravity.CENTER);
         refreshLater();
     }
 
@@ -163,7 +169,7 @@ public final class MainActivity extends Activity {
         hero.addView(top);
         int kids = 0;
         for (Person q : st.people) if (q.rules.enabled) kids++;
-        String line = kids + (kids == 1 ? " child" : " children") + " protected" + (st.everyone.enabled ? " + everyone else" : "");
+        String line = L.f(kids == 1 ? "%d child protected" : "%d children protected", kids) + (st.everyone.enabled ? " + " + L.t("everyone else") : "");
         TextView l = Ui.text(this, hero, line, 14, Color.WHITE, false);
         l.setPadding(0, Ui.dp(this, 14), 0, 0);
         if (!on && st.parentActive()) {
@@ -193,8 +199,8 @@ public final class MainActivity extends Activity {
         long[] s = st.stats.get(id);
         if (s[0] == 0 && s[2] < 60000) return false;
         if (divider) Ui.divider(this, c);
-        String sub = (s[0] == 0 ? "Never too close 🎉" : s[0] + (s[0] == 1 ? " time" : " times") + " too close")
-                + (s[2] >= 60000 ? "  ·  " + Stats.minutes(s[2]) + " looking at the screen" : "");
+        String sub = (s[0] == 0 ? L.t("Never too close 🎉") : L.f(s[0] == 1 ? "%d time too close" : "%d times too close", s[0]))
+                + (s[2] >= 60000 ? "  ·  " + L.f("%s looking at the screen", Stats.minutes(s[2])) : "");
         Ui.row(this, c, icon, name, sub, null, null);
         return true;
     }
@@ -209,7 +215,7 @@ public final class MainActivity extends Activity {
     private void askPin() {
         Ui.askText(this, "Parent PIN", "", true, pin -> {
             if (st.checkPin(pin)) { Store.parentUnlocked(10 * 60 * 1000L); build(); }
-            else Toast.makeText(this, "Wrong PIN", Toast.LENGTH_SHORT).show();
+            else Toast.makeText(this, L.t("Wrong PIN"), Toast.LENGTH_SHORT).show();
         });
     }
 

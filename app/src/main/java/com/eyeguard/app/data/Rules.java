@@ -17,6 +17,8 @@ public final class Rules {
     /** 20-20-20 style break: after this many minutes of looking at the screen, a short forced break (0 = off). */
     public int breakEveryMin = 0;
     public int breakSec = 20;
+    /** Remind to switch on a light when the room is too dark for healthy viewing. */
+    public boolean darkRoom = true;
 
     public JSONObject toJson() throws Exception {
         JSONObject o = new JSONObject();
@@ -27,6 +29,7 @@ public final class Rules {
         o.put("pause", pauseMedia);
         o.put("breakEvery", breakEveryMin);
         o.put("breakSec", breakSec);
+        o.put("dark", darkRoom);
         return o;
     }
 
@@ -40,14 +43,16 @@ public final class Rules {
         r.pauseMedia = o.optBoolean("pause", def.pauseMedia);
         r.breakEveryMin = o.optInt("breakEvery", def.breakEveryMin);
         r.breakSec = o.optInt("breakSec", def.breakSec);
+        r.darkRoom = o.optBoolean("dark", def.darkRoom);
         return r;
     }
 
     public String summary() {
         String[] names = {"darken screen", "lock phone", "darken, then lock", "beep", "voice warning", "silent (log only)"};
-        String a = names[Math.max(0, Math.min(names.length - 1, action))];
-        String s = (enabled ? "" : "OFF · ") + String.format(java.util.Locale.US, "%.1f ft · %s", limitFt, a);
-        if (breakEveryMin > 0) s += " · break every " + breakEveryMin + " min";
+        String a = com.eyeguard.app.L.t(names[Math.max(0, Math.min(names.length - 1, action))]);
+        String s = (enabled ? "" : com.eyeguard.app.L.t("OFF") + " · ") + String.format(java.util.Locale.US, "%.1f ", limitFt)
+                + com.eyeguard.app.L.t("ft") + " · " + a;
+        if (breakEveryMin > 0) s += " · " + com.eyeguard.app.L.f("break every %d min", breakEveryMin);
         return s;
     }
 }

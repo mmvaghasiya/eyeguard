@@ -99,7 +99,7 @@ public final class TamperGuard extends AccessibilityService {
             lastBlock = now;
             performGlobalAction(GLOBAL_ACTION_BACK);
             performGlobalAction(GLOBAL_ACTION_HOME);
-            Toast.makeText(this, "Eye Safe Kids is protected. Ask a parent.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, com.eyeguard.app.L.t("Eye Safe Kids is protected. Ask a parent."), Toast.LENGTH_SHORT).show();
             try {
                 startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
             } catch (Exception ignored) {}

@@ -69,16 +69,15 @@ public final class PlansActivity extends Activity {
             body.addView(c, lp);
         }
         License.Plan pl = License.PLANS[selected];
-        Ui.button(this, body, "Pay " + pl.price + " with UPI", true, v -> {
+        Ui.button(this, body, L.f("Pay %s", pl.price), true, v -> {
             if (!License.PAYMENTS_LIVE) {
-                new AlertDialog.Builder(this).setTitle("Early access")
-                        .setMessage("Payments open soon. Until then Eye Safe Kids is free to use on this phone.")
-                        .setPositiveButton("OK", null).show();
+                new AlertDialog.Builder(this).setTitle(L.t("Early access"))
+                        .setMessage(L.t("Payments open soon. Until then Eye Safe Kids is free to use on this phone."))
+                        .setPositiveButton(L.t("OK"), null).show();
             }
         });
         Ui.space(this, body, 6);
-        Ui.note(this, body, "One plan covers this phone only (ID " + License.deviceId(this) + "). "
-                + "Each child's phone needs its own plan. Pay with any UPI app; no auto-renewal surprises — you are reminded before renewal.")
+        Ui.note(this, body, L.f("One plan covers this phone only (ID %s). Each child's phone needs its own plan.", License.deviceId(this)))
                 .setGravity(Gravity.CENTER);
     }
 }

@@ -113,6 +113,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     public void onCreate() {
         super.onCreate();
         store = Store.get(this);
+        com.eyeguard.app.L.init(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Eye protection", NotificationManager.IMPORTANCE_LOW);
@@ -213,6 +214,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         lastFrameAt = now;
 
         boolean covered = store.strict && isCovered(frame);
+        checkDarkRoom(now);
         if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
 
         List<Face> faces = engine.scan(frame, scan);
@@ -226,7 +228,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             case NONE:
                 if (r.tooClose) {
                     closeStreak++;
-                    if (r.worstRatio < 0.95f || closeStreak >= 2) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
+                    if (store.sensitivity >= 1 || r.worstRatio < 0.95f || closeStreak >= 2) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
                 } else {
                     closeStreak = 0;
                     if (store.strict && faces.isEmpty() && lastNearRules != null && now - lastNearAt < 700) {
@@ -273,7 +275,14 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (state != NONE) cam.intervalMs = iv[3];
         else if (r.worstRatio < 1.6f) cam.intervalMs = iv[2];
         else if (!faces.isEmpty()) cam.intervalMs = iv[1];
+        // Nobody in view for a while (phone on a table, in a pocket with screen on): check less often.
+        else if (now - lastFaceAt > 20000) cam.intervalMs = Math.min(1200, iv[0] * 2);
         else cam.intervalMs = iv[0];
+        if (!faces.isEmpty()) {
+            ProximityJudge.Seen near = r.worst;
+            lastViewerRules = near != null && near.rules != null ? near.rules : store.everyone;
+            lastViewerAt = now;
+        }
     }
 
     /** Adds watching time for recognised people and returns who is due an eye break (or null). */
@@ -301,8 +310,51 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         return p != null ? p.rules : store.everyone;
     }
 
+    // ------------------------------------------------------------------ dark room reminder
+    private double lastMean = 128, lastSd = 50;
+    private long darkSince, lastDarkTip, lastViewerAt;
+    private Rules lastViewerRules;
+    private View darkBanner;
+
+    private void checkDarkRoom(long now) {
+        boolean someone = now - lastViewerAt < 2000 && lastViewerRules != null && lastViewerRules.darkRoom;
+        boolean dark = lastMean < 38 && lastSd >= 6; // dim picture that still shows a face = dark room, screen lighting the face
+        if (!someone || !dark || state != NONE) { darkSince = 0; return; }
+        if (darkSince == 0) darkSince = now;
+        if (now - darkSince > 8000 && now - lastDarkTip > 10 * 60 * 1000L) {
+            lastDarkTip = now;
+            main.post(this::showDarkBanner);
+        }
+    }
+
+    private void showDarkBanner() {
+        if (darkBanner != null || !Settings.canDrawOverlays(this)) return;
+        TextView t = text("\uD83D\uDCA1  " + com.eyeguard.app.L.t("It's dark here. Please switch on a light to protect your eyes."), 16, Color.WHITE);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xEE0E7C66);
+        bg.setCornerRadius(dp(18));
+        t.setBackground(bg);
+        t.setPadding(dp(18), dp(14), dp(18), dp(14));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP;
+        lp.y = dp(40);
+        lp.horizontalMargin = 0.04f;
+        try {
+            ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(t, lp);
+            darkBanner = t;
+            main.postDelayed(() -> {
+                try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(t); } catch (Exception ignored) {}
+                darkBanner = null;
+            }, 7000);
+        } catch (Exception ignored) {}
+    }
+
     /** True when the picture is nearly uniform: finger, tape or sticker on the lens, or camera switched off. */
-    private static boolean isCovered(YuvSource f) {
+    private boolean isCovered(YuvSource f) {
         int w = f.width(), h = f.height();
         double sum = 0, sq = 0;
         int n = 0;
@@ -315,6 +367,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 n++;
             }
         double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+        lastMean = mean;
+        lastSd = sd;
         return (sd < 6 && mean < 70) || sd < 2.5;
     }
 
@@ -345,7 +399,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 main.postDelayed(tg::release, 800);
             } catch (Exception ignored) {}
         } else if (rules.action == Rules.VOICE && tts != null && ttsReady) {
-            tts.speak("Too close! Please hold the phone farther away.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "eyeguard");
+            tts.speak(com.eyeguard.app.L.t("Too close! Please hold the phone farther away."), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "eyeguard");
         }
     }
 
@@ -433,16 +487,16 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (overlay == null) return;
         if (reason == COVERED) {
             overlayIcon.setText("🙈");
-            overlayTitle.setText("Camera covered");
-            overlayMsg.setText("Eye Safe Kids needs to see the front camera.\nUncover it to use the phone.");
+            overlayTitle.setText(com.eyeguard.app.L.t("Camera covered"));
+            overlayMsg.setText(com.eyeguard.app.L.t("Eye Safe Kids needs to see the front camera.\nUncover it to use the phone."));
         } else if (reason == BREAK) {
             overlayIcon.setText("🌳");
-            overlayTitle.setText("Eye break!");
-            overlayMsg.setText("Look at something far away\n(out of a window, across the room).");
+            overlayTitle.setText(com.eyeguard.app.L.t("Eye break!"));
+            overlayMsg.setText(com.eyeguard.app.L.t("Look at something far away\n(out of a window, across the room)."));
         } else {
             overlayIcon.setText("👀");
-            overlayTitle.setText("Too close!");
-            overlayMsg.setText("Hold the phone farther from your eyes.\nThe screen comes back as soon as you move back.");
+            overlayTitle.setText(com.eyeguard.app.L.t("Too close!"));
+            overlayMsg.setText(com.eyeguard.app.L.t("Hold the phone farther from your eyes.\nThe screen comes back as soon as you move back."));
         }
     }
 
@@ -456,9 +510,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         }
         if (reason == COVERED) { overlayDetail.setText(""); return; }
         ProximityJudge.Seen s = r != null ? r.worst : null;
-        if (s == null) { overlayDetail.setText("\nMove back so your face is seen at a safe distance."); return; }
-        overlayDetail.setText("\n" + (s.label != null ? s.label + " · " : "") + "now " + Distance.format(s.feet)
-                + "\nsafe distance: " + Distance.format(s.limit));
+        if (s == null) { overlayDetail.setText("\n" + com.eyeguard.app.L.t("Move back so your face is seen at a safe distance.")); return; }
+        overlayDetail.setText("\n" + (s.label != null ? com.eyeguard.app.L.t(s.label) + " · " : "") + com.eyeguard.app.L.t("now") + " " + Distance.format(s.feet)
+                + "\n" + com.eyeguard.app.L.t("safe distance") + ": " + Distance.format(s.limit));
     }
 
     private void hideOverlay() {
@@ -512,8 +566,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("Eye Safe Kids is on")
-                .setContentText(text)
+                .setContentTitle(com.eyeguard.app.L.t("Eye Safe Kids is on"))
+                .setContentText(com.eyeguard.app.L.t(text))
                 .setOngoing(true)
                 .setContentIntent(pi)
                 .build();

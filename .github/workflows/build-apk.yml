@@ -82,10 +82,10 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then exit 0; fi
           git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" /tmp/rel
-          cp play/privacy-policy.md /tmp/rel/privacy-policy.md
+          cp play/privacy-policy.md play/terms-of-use.md /tmp/rel/
           cd /tmp/rel
-          git -c user.name=ci -c user.email=ci@localhost add privacy-policy.md
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Update privacy policy" || exit 0
+          git -c user.name=ci -c user.email=ci@localhost add privacy-policy.md terms-of-use.md
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Update privacy policy and terms" || exit 0
           git push -q origin HEAD
       - name: Store files for Google Play upload (public 'store' branch of eyeguard-releases)
         env:

@@ -64,10 +64,10 @@ public final class License {
     }
 
     public static String statusLine(Context c) {
-        if (paid(c)) return "Premium active until " + java.text.DateFormat.getDateInstance().format(new java.util.Date(paidUntil(c)));
+        if (paid(c)) return com.eyeguard.app.L.t("Premium active until") + " " + java.text.DateFormat.getDateInstance().format(new java.util.Date(paidUntil(c)));
         int d = trialDaysLeft(c);
-        if (!PAYMENTS_LIVE) return d > 0 ? "Free trial · " + d + (d == 1 ? " day" : " days") + " left (early access: free)" : "Early access · free for now";
-        return d > 0 ? "Free trial · " + d + (d == 1 ? " day" : " days") + " left" : "Trial ended · choose a plan";
+        if (!PAYMENTS_LIVE) return d > 0 ? com.eyeguard.app.L.f("Free trial · %d days left (early access: free)", d) : com.eyeguard.app.L.t("Early access · free for now");
+        return d > 0 ? com.eyeguard.app.L.f("Free trial · %d days left", d) : com.eyeguard.app.L.t("Trial ended · choose a plan");
     }
 
     /** Short ID shown to the parent; a licence is tied to this phone. */

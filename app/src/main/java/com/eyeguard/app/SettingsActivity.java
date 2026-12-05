@@ -40,13 +40,34 @@ public final class SettingsActivity extends Activity {
                         GuardService.start(this);
                         build();
                     } else {
-                        new AlertDialog.Builder(this).setTitle("Turn off protection?")
-                                .setMessage("The screen will no longer react to faces being too close until you turn it on again.")
-                                .setPositiveButton("Turn off", (d, w) -> { st.wantRunning = false; st.save(); GuardService.stop(this); build(); })
-                                .setNegativeButton("Cancel", (d, w) -> build())
+                        new AlertDialog.Builder(this).setTitle(L.t("Turn off protection?"))
+                                .setMessage(L.t("The screen will no longer react to faces being too close until you turn it on again."))
+                                .setPositiveButton(L.t("Turn off"), (d, w) -> { st.wantRunning = false; st.save(); GuardService.stop(this); build(); })
+                                .setNegativeButton(L.t("Cancel"), (d, w) -> build())
                                 .setOnCancelListener(d -> build()).show();
                     }
                 });
+
+        Ui.section(this, body, "Language");
+        LinearLayout lg = Ui.card(this, body);
+        String cur = L.chosen(this);
+        Ui.row(this, lg, Ui.icon(this, "\uD83C\uDF10", Ui.BLUE_SOFT, 44), "App language",
+                cur.isEmpty() ? L.t("Phone language") : L.nameOf(cur), null, v -> {
+                    final java.util.List<String[]> langs = L.available(this);
+                    String[] names = new String[langs.size()];
+                    for (int i = 0; i < names.length; i++) names[i] = langs.get(i)[0].isEmpty() ? L.t(langs.get(i)[1]) : langs.get(i)[1];
+                    new AlertDialog.Builder(this).setTitle(L.t("App language")).setItems(names, (d, i) -> {
+                        L.choose(this, langs.get(i)[0]);
+                        build();
+                    }).show();
+                });
+
+        Ui.section(this, body, "Sensitivity");
+        LinearLayout se = Ui.card(this, body);
+        Ui.options(this, se, new String[][]{
+                {"\uD83D\uDFE2", "Normal", "Reacts at the safe distance"},
+                {"\uD83D\uDFE0", "High (recommended)", "Reacts a little earlier and on the first sign"},
+                {"\uD83D\uDD34", "Maximum", "Reacts earliest; strictest for young children"}}, st.sensitivity, i -> { st.sensitivity = i; st.save(); });
 
         Ui.section(this, body, "Response speed");
         LinearLayout sp = Ui.card(this, body);
@@ -70,21 +91,21 @@ public final class SettingsActivity extends Activity {
         Ui.row(this, pin, Ui.icon(this, "🔐", Ui.PURPLE_SOFT, 44), st.hasPin() ? "Change PIN" : "Set a PIN",
                 st.hasPin() ? "Protects settings, switching off and uninstalling" : "Recommended — children can change settings without it",
                 null, v -> Ui.askText(this, "New PIN (4–8 digits)", "", true, a -> {
-                    if (a.length() < 4) { Toast.makeText(this, "Use at least 4 digits", Toast.LENGTH_SHORT).show(); return; }
+                    if (a.length() < 4) { Toast.makeText(this, L.t("Use at least 4 digits"), Toast.LENGTH_SHORT).show(); return; }
                     Ui.askText(this, "Type the PIN again", "", true, b -> {
-                        if (!a.equals(b)) { Toast.makeText(this, "PINs didn't match", Toast.LENGTH_SHORT).show(); return; }
+                        if (!a.equals(b)) { Toast.makeText(this, L.t("PINs didn't match"), Toast.LENGTH_SHORT).show(); return; }
                         st.setPin(a);
                         Store.parentUnlocked(10 * 60 * 1000L);
-                        Toast.makeText(this, "PIN saved", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, L.t("PIN saved"), Toast.LENGTH_SHORT).show();
                         build();
                     });
                 }));
         if (st.hasPin()) {
             Ui.divider(this, pin);
             Ui.row(this, pin, Ui.icon(this, "🗑️", Ui.DANGER_SOFT, 44), "Remove PIN", "Anyone could change settings", null,
-                    v -> new AlertDialog.Builder(this).setMessage("Remove the parent PIN?")
-                            .setPositiveButton("Remove", (d, w) -> { st.setPin(""); build(); })
-                            .setNegativeButton("Cancel", null).show());
+                    v -> new AlertDialog.Builder(this).setMessage(L.t("Remove the parent PIN?"))
+                            .setPositiveButton(L.t("Remove"), (d, w) -> { st.setPin(""); build(); })
+                            .setNegativeButton(L.t("Cancel"), null).show());
         }
 
         Ui.section(this, body, "Permissions");
@@ -107,12 +128,17 @@ public final class SettingsActivity extends Activity {
 
         Ui.section(this, body, "Updates");
         LinearLayout up = Ui.card(this, body);
-        final TextView msg = Ui.note(this, up, "Version " + Updater.installedName(this) + ". New versions download and install by themselves."
+        final TextView msg = Ui.note(this, up, L.f("Version %s", Updater.installedName(this)) + ". " + L.t("New versions download and install by themselves.")
                 + (Updater.lastMessage.isEmpty() ? "" : "\n" + Updater.lastMessage));
         Ui.button(this, up, "Check for updates now", false, v -> {
-            msg.setText("Checking…");
+            msg.setText(L.t("Checking…"));
             Updater.checkNow(this, m -> runOnUiThread(() -> msg.setText(m)));
         });
+
+        Ui.section(this, body, "Help");
+        LinearLayout hp = Ui.card(this, body);
+        Ui.row(this, hp, Ui.icon(this, "?", Ui.PRIMARY_SOFT, 40), "Help & guide", "What every button and setting does", null,
+                v -> startActivity(new Intent(this, HelpActivity.class)));
 
         Ui.section(this, body, "Privacy");
         LinearLayout pr = Ui.card(this, body);
@@ -124,7 +150,15 @@ public final class SettingsActivity extends Activity {
                         .putExtra(android.content.Intent.EXTRA_SUBJECT, "Eye Safe Kids help (" + Updater.installedName(this) + ")"));
             } catch (Exception ignored) {}
         });
+        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCC4", Ui.BLUE_SOFT, 40), "Privacy policy", null, null, v -> HelpActivity.openUrl(this, Legal.PRIVACY_URL));
+        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCDC", Ui.BLUE_SOFT, 40), "Terms of use", null, null, v -> HelpActivity.openUrl(this, Legal.TERMS_URL));
+        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDDD1\uFE0F", Ui.DANGER_SOFT, 40), "Delete all data",
+                "Children, face codes, settings, reports and PIN", null, v -> new AlertDialog.Builder(this)
+                        .setTitle(L.t("Delete all data?"))
+                        .setMessage(L.t("This removes every child, all face codes, settings, reports and the PIN from this phone. It can't be undone."))
+                        .setPositiveButton(L.t("Delete"), (d, w) -> { st.eraseAll(); Toast.makeText(this, L.t("All data deleted"), Toast.LENGTH_SHORT).show(); build(); })
+                        .setNegativeButton(L.t("Cancel"), null).show());
         Ui.space(this, body, 6);
-        Ui.button(this, body, "Run setup again", false, v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 1)));
+        Ui.button(this, body, "Run setup again", false, v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 3)));
     }
 }

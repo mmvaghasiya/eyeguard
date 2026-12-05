@@ -29,6 +29,8 @@ public final class Store {
     /** Settings for faces that are not one of the people above. */
     public Rules everyone = new Rules();
     public int speed = SPEED_BALANCED;
+    /** 0 normal, 1 high (default), 2 maximum: how early and how readily a close face triggers. */
+    public int sensitivity = 1;
     /** Block when the camera is covered, or when a face that was too close slips out of view. */
     public boolean strict = true;
     public boolean requireFacing = false;
@@ -66,6 +68,7 @@ public final class Store {
             everyone = legacy;
         }
         speed = sp.getInt("speed", SPEED_BALANCED);
+        sensitivity = sp.getInt("sensitivity", 1);
         strict = sp.getBoolean("strict", true);
         requireFacing = sp.getBoolean("requireFacing2", false);
         wantRunning = sp.getBoolean("wantRunning", false);
@@ -113,6 +116,7 @@ public final class Store {
                     .putString("people", arr.toString())
                     .putString("everyone", everyone.toJson().toString())
                     .putInt("speed", speed)
+                    .putInt("sensitivity", sensitivity)
                     .putBoolean("strict", strict)
                     .putBoolean("requireFacing2", requireFacing)
                     .putBoolean("wantRunning", wantRunning)
@@ -151,6 +155,24 @@ public final class Store {
                 if (s > bs) { bs = s; best = p; }
             }
         return bs >= MATCH_THRESHOLD ? best : null;
+    }
+
+    /** Multiplier on every safe distance: higher sensitivity reacts a little before the limit. */
+    public float sensitivityMargin() {
+        return sensitivity <= 0 ? 1.0f : (sensitivity == 1 ? 1.06f : 1.12f);
+    }
+
+    /** Erase all people, settings, statistics and the PIN (keeps the trial clock). */
+    public synchronized void eraseAll() {
+        people.clear();
+        everyone = new Rules();
+        speed = SPEED_BALANCED;
+        sensitivity = 1;
+        strict = true;
+        requireFacing = false;
+        pinHash = "";
+        sp.edit().clear().putBoolean("setupDone", setupDone).putBoolean("wantRunning", wantRunning).apply();
+        save();
     }
 
     public boolean anythingProtected() {

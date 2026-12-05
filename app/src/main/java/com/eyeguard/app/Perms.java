@@ -27,7 +27,7 @@ public final class Perms {
             case OVERLAY: return Settings.canDrawOverlays(c);
             case NOTIFY: return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
             case TAMPER: return !available(c, TAMPER) || TamperGuard.isOn() || accessibilityEnabled(c);
-            case ADMIN: return ((DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE)).isAdminActive(admin(c));
+            case ADMIN: return !available(c, ADMIN) || ((DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE)).isAdminActive(admin(c));
             case BATTERY: return ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName());
             case UPDATES: return !Updater.enabled(c) || c.getPackageManager().canRequestPackageInstalls();
         }
@@ -38,6 +38,7 @@ public final class Perms {
     public static boolean available(Context c, int which) {
         if (which == TAMPER) return c.getResources().getBoolean(R.bool.has_tamper);
         if (which == UPDATES) return Updater.enabled(c);
+        if (which == ADMIN) return !c.getResources().getBoolean(R.bool.has_tamper);
         return true;
     }
 
@@ -63,18 +64,18 @@ public final class Perms {
                 case TAMPER:
                     // Prominent disclosure and consent, as required before using the Accessibility API.
                     new android.app.AlertDialog.Builder(a)
-                            .setTitle("Allow Eye Safe Kids protection service?")
-                            .setMessage("Eye Safe Kids uses Android's Accessibility service to:\n\n"
+                            .setTitle(L.t("Allow Eye Safe Kids protection service?"))
+                            .setMessage(L.t("Eye Safe Kids uses Android's Accessibility service to:\n\n"
                                     + "• switch eye protection back on whenever the phone is unlocked\n"
                                     + "• lock the screen when a face is too close (if you choose that)\n"
                                     + "• when a parent PIN is set, close system screens that show Eye Safe Kids's name "
                                     + "(App info, uninstall, accessibility), so children can't switch it off\n\n"
                                     + "It only looks for the word 'Eye Safe Kids' on system Settings screens. It does not read, store or send "
-                                    + "anything you type or see, and nothing leaves this phone.")
-                            .setPositiveButton("Agree and continue", (d, w) -> {
+                                    + "anything you type or see, and nothing leaves this phone."))
+                            .setPositiveButton(L.t("Agree and continue"), (d, w) -> {
                                 try { a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { openAppInfo(a); }
                             })
-                            .setNegativeButton("Not now", null).show();
+                            .setNegativeButton(L.t("Not now"), null).show();
                     break;
                 case ADMIN: {
                     Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
@@ -84,7 +85,7 @@ public final class Perms {
                     a.startActivity(i);
                     break;
                 }
-                case BATTERY: a.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse(pkg))); break;
+                case BATTERY: a.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); break;
                 case UPDATES: a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse(pkg))); break;
             }
         } catch (Exception e) {
