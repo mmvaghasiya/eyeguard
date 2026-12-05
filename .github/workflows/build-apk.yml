@@ -87,6 +87,16 @@ jobs:
           git -c user.name=ci -c user.email=ci@localhost add privacy-policy.md
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Update privacy policy" || exit 0
           git push -q origin HEAD
+      - name: Store files for Google Play upload (public 'store' branch of eyeguard-releases)
+        env:
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then exit 0; fi
+          mkdir /tmp/store && cp EyeSafeKids-play.aab play/icon-512.png play/feature-graphic.png version.json /tmp/store/
+          cd /tmp/store && git init -q -b store
+          git -c user.name=ci -c user.email=ci@localhost add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Store files 3.${VC}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" store
       - name: Keep a copy on the apk branch
         run: |
           mkdir /tmp/apk && cp EyeGuard.apk EyeSafeKids-play.aab version.json /tmp/apk/
