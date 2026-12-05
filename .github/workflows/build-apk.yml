@@ -20,9 +20,14 @@ jobs:
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/eyeguard.jks"
+            # tolerate spaces / line breaks picked up while copying
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/eyeguard.jks"
+            echo "key fingerprint: $(sha256sum "$RUNNER_TEMP/eyeguard.jks" | cut -c1-16)"
+            keytool -list -keystore "$RUNNER_TEMP/eyeguard.jks" -storepass "$KEYSTORE_PASS" -alias eyeguard >/dev/null \
+              || { echo "::error::Signing key or KEYSTORE_PASS is wrong - re-paste both secrets from EyeGuard-signing-secrets.txt"; exit 1; }
             echo "KEYSTORE_FILE=$RUNNER_TEMP/eyeguard.jks" >> "$GITHUB_ENV"
             echo "Using the permanent EyeGuard signing key."
           else
