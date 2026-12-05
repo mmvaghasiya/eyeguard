@@ -33,7 +33,7 @@ public final class SettingsActivity extends Activity {
 
         Ui.section(this, body, "Protection");
         LinearLayout p = Ui.card(this, body);
-        Ui.switchRow(this, p, "🛡️", Ui.PRIMARY_SOFT, "EyeGuard protection",
+        Ui.switchRow(this, p, "🛡️", Ui.PRIMARY_SOFT, "Eye Safe Kids protection",
                 st.wantRunning ? "On — starts again by itself after unlock or restart" : "Off", st.wantRunning, (s, on) -> {
                     if (on) {
                         st.wantRunning = true; st.save();

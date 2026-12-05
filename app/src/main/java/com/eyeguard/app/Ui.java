@@ -52,7 +52,12 @@ public final class Ui {
         int p = dp(a, 18);
         body.setPadding(p, dp(a, back ? 10 : 26), p, dp(a, 40));
         sv.addView(body);
-        a.setContentView(sv);
+        // Android 15+ draws apps edge to edge: keep content clear of the status and navigation bars.
+        FrameLayout root = new FrameLayout(a);
+        root.setBackgroundColor(BG);
+        root.setFitsSystemWindows(true);
+        root.addView(sv);
+        a.setContentView(root);
         lightBars(a, BG);
         if (back) {
             TextView b = text(a, body, "‹  Back", 16, PRIMARY, true);

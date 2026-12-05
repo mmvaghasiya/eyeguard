@@ -106,7 +106,10 @@ public final class PersonActivity extends Activity {
         Ui.options(this, a, new String[][]{
                 {"🌙", "Darken the screen", "Comes back the moment they move back"},
                 {"🔒", "Lock the phone", "Right away — they must unlock it again"},
-                {"⏳", "Darken, then lock", "Locks if they stay too close"}}, rules.action, i -> { rules.action = i; save(); build(); });
+                {"⏳", "Darken, then lock", "Locks if they stay too close"},
+                {"\uD83D\uDD14", "Beep", "A warning sound; the screen stays on"},
+                {"\uD83D\uDDE3\uFE0F", "Voice warning", "Says \"Too close! Please hold the phone farther away\""},
+                {"\uD83E\uDD2B", "Silent", "Nothing happens; only counted in today's report"}}, rules.action, i -> { rules.action = i; save(); build(); });
         if (rules.action == Rules.DARK_THEN_LOCK) {
             Ui.note(this, a, "Lock after:");
             String[] lbl = new String[DELAYS.length];
@@ -114,11 +117,13 @@ public final class PersonActivity extends Activity {
             for (int i = 0; i < DELAYS.length; i++) { lbl[i] = DELAYS[i] + " s"; if (DELAYS[i] == rules.lockDelaySec) sel = i; }
             Ui.choices(this, a, lbl, sel, i -> { rules.lockDelaySec = DELAYS[i]; save(); });
         }
-        if (rules.action != Rules.DARK && !Perms.ok(this, Perms.TAMPER) && !Perms.ok(this, Perms.ADMIN))
-            Ui.button(this, a, "⚠ Allow EyeGuard to lock the screen", Ui.WARN_SOFT, Ui.WARN, v -> Perms.request(this, Perms.TAMPER));
+        if ((rules.action == Rules.LOCK || rules.action == Rules.DARK_THEN_LOCK) && !Perms.ok(this, Perms.TAMPER) && !Perms.ok(this, Perms.ADMIN))
+            Ui.button(this, a, "⚠ Allow Eye Safe Kids to lock the screen", Ui.WARN_SOFT, Ui.WARN, v -> Perms.request(this, Perms.TAMPER));
+        if (rules.blocksScreen()) {
         Ui.divider(this, a);
         Ui.switchRow(this, a, "⏯️", Ui.BLUE_SOFT, "Pause videos", "YouTube, Netflix and music pause while dark",
                 rules.pauseMedia, (s, v) -> { rules.pauseMedia = v; save(); });
+        }
 
         Ui.section(this, body, "Eye breaks");
         LinearLayout br = Ui.card(this, body);

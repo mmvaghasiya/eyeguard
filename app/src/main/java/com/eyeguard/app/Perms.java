@@ -14,7 +14,7 @@ import android.provider.Settings;
 
 import com.eyeguard.app.guard.TamperGuard;
 
-/** Every permission EyeGuard uses, how to check it and where to grant it. */
+/** Every permission Eye Safe Kids uses, how to check it and where to grant it. */
 public final class Perms {
     public static final int CAMERA = 0, OVERLAY = 1, NOTIFY = 2, TAMPER = 3, ADMIN = 4, BATTERY = 5, UPDATES = 6;
     public static final int COUNT = 7;
@@ -29,7 +29,7 @@ public final class Perms {
             case TAMPER: return TamperGuard.isOn() || accessibilityEnabled(c);
             case ADMIN: return ((DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE)).isAdminActive(admin(c));
             case BATTERY: return ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName());
-            case UPDATES: return c.getPackageManager().canRequestPackageInstalls();
+            case UPDATES: return !Updater.enabled(c) || c.getPackageManager().canRequestPackageInstalls();
         }
         return true;
     }
@@ -53,12 +53,27 @@ public final class Perms {
                 case CAMERA: a.requestPermissions(new String[]{Manifest.permission.CAMERA}, 10); break;
                 case NOTIFY: a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11); break;
                 case OVERLAY: a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse(pkg))); break;
-                case TAMPER: a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); break;
+                case TAMPER:
+                    // Prominent disclosure and consent, as required before using the Accessibility API.
+                    new android.app.AlertDialog.Builder(a)
+                            .setTitle("Allow Eye Safe Kids protection service?")
+                            .setMessage("Eye Safe Kids uses Android's Accessibility service to:\n\n"
+                                    + "• switch eye protection back on whenever the phone is unlocked\n"
+                                    + "• lock the screen when a face is too close (if you choose that)\n"
+                                    + "• when a parent PIN is set, close system screens that show Eye Safe Kids's name "
+                                    + "(App info, uninstall, accessibility), so children can't switch it off\n\n"
+                                    + "It only looks for the word 'Eye Safe Kids' on system Settings screens. It does not read, store or send "
+                                    + "anything you type or see, and nothing leaves this phone.")
+                            .setPositiveButton("Agree and continue", (d, w) -> {
+                                try { a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { openAppInfo(a); }
+                            })
+                            .setNegativeButton("Not now", null).show();
+                    break;
                 case ADMIN: {
                     Intent i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
                     i.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin(a));
                     i.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                            "Stops EyeGuard from being uninstalled without the parent PIN, and lets it lock the screen.");
+                            "Stops Eye Safe Kids from being uninstalled without the parent PIN, and lets it lock the screen.");
                     a.startActivity(i);
                     break;
                 }

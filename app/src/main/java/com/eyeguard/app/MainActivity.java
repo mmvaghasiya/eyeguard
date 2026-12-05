@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.eyeguard.app.data.License;
 import com.eyeguard.app.data.Person;
 import com.eyeguard.app.data.Stats;
 import com.eyeguard.app.data.Store;
@@ -61,7 +62,7 @@ public final class MainActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
-        Ui.text(this, ht, "EyeGuard", 28, Ui.INK, true);
+        Ui.text(this, ht, "Eye Safe Kids", 28, Ui.INK, true);
         Ui.note(this, ht, "Healthy screen distance for kids");
         head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView gear = Ui.icon(this, parent ? "⚙️" : "🔒", Color.WHITE, 46);
@@ -72,6 +73,12 @@ public final class MainActivity extends Activity {
         Ui.space(this, body, 18);
 
         hero(body);
+
+        if (parent) {
+            LinearLayout lc = Ui.card(this, body);
+            Ui.row(this, lc, Ui.icon(this, "\uD83D\uDC51", Ui.WARN_SOFT, 44), License.paid(this) ? "Premium" : "Eye Safe Kids Premium",
+                    License.statusLine(this), null, v -> startActivity(new Intent(this, PlansActivity.class)));
+        }
 
         if (!parent) {
             Ui.space(this, body, 6);
@@ -118,7 +125,7 @@ public final class MainActivity extends Activity {
         Ui.section(this, body, "Tools");
         LinearLayout tc = Ui.card(this, body);
         Ui.row(this, tc, Ui.icon(this, "📏", Ui.PRIMARY_SOFT, 44), "Test distance live",
-                "See names and distances exactly as EyeGuard sees them", null,
+                "See names and distances exactly as Eye Safe Kids sees them", null,
                 v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_TEST)));
         Ui.divider(this, tc);
         Ui.row(this, tc, Ui.icon(this, "⚙️", Ui.BLUE_SOFT, 44), "Settings", "Speed, strict mode, PIN, updates", null,

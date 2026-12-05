@@ -21,7 +21,7 @@ import java.util.List;
  * <ul>
  *   <li>keeps protection switched on: starts it again whenever the phone is unlocked or used;</li>
  *   <li>when a parent PIN is set, closes any system screen that could stop, restrict or uninstall
- *       EyeGuard (App info, Force stop, Uninstall, Accessibility, Device admin, Battery...) and asks for the PIN;</li>
+ *       Eye Safe Kids (App info, Force stop, Uninstall, Accessibility, Device admin, Battery...) and asks for the PIN;</li>
  *   <li>can lock the screen without extra permissions (Android 9+).</li>
  * </ul>
  * It reads nothing else and sends nothing anywhere.
@@ -30,7 +30,7 @@ public final class TamperGuard extends AccessibilityService {
     private static volatile TamperGuard instance;
     private Store store;
     private long lastEnsure, lastCheck, lastBlock;
-    private static final String APP_NAME = "EyeGuard";
+    private static final String APP_NAME = "Eye Safe Kids";
 
     public static boolean isOn() { return instance != null; }
 
@@ -99,14 +99,14 @@ public final class TamperGuard extends AccessibilityService {
             lastBlock = now;
             performGlobalAction(GLOBAL_ACTION_BACK);
             performGlobalAction(GLOBAL_ACTION_HOME);
-            Toast.makeText(this, "EyeGuard is protected. Ask a parent.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Eye Safe Kids is protected. Ask a parent.", Toast.LENGTH_SHORT).show();
             try {
                 startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
             } catch (Exception ignored) {}
         }
     }
 
-    /** System apps where EyeGuard could be stopped, restricted or removed. */
+    /** System apps where Eye Safe Kids could be stopped, restricted or removed. */
     private static boolean sensitive(String p) {
         return p.contains("settings") || p.contains("packageinstaller") || p.contains("permissioncontroller")
                 || p.contains("securitycenter") || p.contains("safecenter") || p.contains("devicecare")

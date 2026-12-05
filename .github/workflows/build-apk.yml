@@ -35,20 +35,23 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           VC=$((100 + GITHUB_RUN_NUMBER))
-          ./gradlew --no-daemon assembleRelease -Pvc=$VC
-          cp app/build/outputs/apk/release/app-release.apk EyeGuard.apk
-          echo "{\"versionCode\": $VC, \"versionName\": \"2.$VC\"}" > version.json
+          ./gradlew --no-daemon assembleDirectRelease bundlePlayRelease -Pvc=$VC
+          cp app/build/outputs/apk/direct/release/app-direct-release.apk EyeGuard.apk
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab EyeSafeKids-play.aab
+          echo "{\"versionCode\": $VC, \"versionName\": \"3.$VC\"}" > version.json
           echo "VC=$VC" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: EyeGuard-apk
-          path: EyeGuard.apk
+          name: EyeSafeKids-builds
+          path: |
+            EyeGuard.apk
+            EyeSafeKids-play.aab
       - name: Publish as the "latest" release (the app updates itself from here)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest EyeGuard.apk version.json --title "EyeGuard 2.${VC}" \
+          gh release create latest EyeGuard.apk version.json --title "Eye Safe Kids 3.${VC}" \
             --notes "Built from ${GITHUB_SHA::7}. Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
       - name: Publish to the public eyeguard-releases repo (phones download updates from here; no code)
         env:
@@ -57,11 +60,11 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then echo "::warning::RELEASES_TOKEN secret not set - phones can't auto-update yet."; exit 0; fi
           R=${{ github.repository_owner }}/eyeguard-releases
           gh release delete latest -R "$R" --yes --cleanup-tag || true
-          gh release create latest EyeGuard.apk version.json -R "$R" --title "EyeGuard 2.${VC}" \
+          gh release create latest EyeGuard.apk version.json -R "$R" --title "Eye Safe Kids 3.${VC}" \
             --notes "Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
       - name: Keep a copy on the apk branch
         run: |
-          mkdir /tmp/apk && cp EyeGuard.apk version.json /tmp/apk/
+          mkdir /tmp/apk && cp EyeGuard.apk EyeSafeKids-play.aab version.json /tmp/apk/
           cd /tmp/apk && git init -q -b apk
           git -c user.name=ci -c user.email=ci@localhost add .
           git -c user.name=ci -c user.email=ci@localhost commit -qm "APK 2.${VC} from ${GITHUB_SHA::7}"

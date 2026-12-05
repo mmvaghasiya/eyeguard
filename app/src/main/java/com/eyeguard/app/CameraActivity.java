@@ -74,6 +74,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.BLACK);
+        root.setFitsSystemWindows(true);
         frameView = new FrameView(this);
         root.addView(frameView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         LinearLayout panel = new LinearLayout(this);

@@ -72,7 +72,7 @@ public final class SetupActivity extends Activity {
         Ui.space(this, body, 34);
 
         if (step == WELCOME) {
-            page(body, "🛡️", Ui.PRIMARY_SOFT, "Welcome to EyeGuard",
+            page(body, "🛡️", Ui.PRIMARY_SOFT, "Welcome to Eye Safe Kids",
                     "Keeps little eyes at a safe distance from the screen.\n\n"
                             + "• Darkens or locks the phone when a face comes too close\n"
                             + "• Each child gets their own safe distance and rules\n"
@@ -86,7 +86,7 @@ public final class SetupActivity extends Activity {
         if (isPermStep(step)) { permPage(body, ORDER[step - PERMS_START]); return; }
         if (step == PIN) {
             page(body, "🔐", Ui.PURPLE_SOFT, "Set a parent PIN",
-                    "With a PIN, children can't change settings, switch EyeGuard off, or remove it. "
+                    "With a PIN, children can't change settings, switch Eye Safe Kids off, or remove it. "
                             + "Choose 4–8 digits and keep it to yourself.");
             Ui.button(this, body, "Set PIN", true, v -> Ui.askText(this, "New parent PIN", "", true, pin -> {
                 if (pin.length() < 4) { Toast.makeText(this, "Use at least 4 digits", Toast.LENGTH_SHORT).show(); return; }
@@ -105,7 +105,7 @@ public final class SetupActivity extends Activity {
             page(body, "🧒", Ui.PINK_SOFT, has ? "Your children" : "Add your first child",
                     has ? "You've added " + st.people.size() + (st.people.size() == 1 ? " person" : " people")
                             + ". You can add more anytime from the home screen."
-                            : "Give them a name and a safe distance, then scan their face so EyeGuard knows the rules for them.");
+                            : "Give them a name and a safe distance, then scan their face so Eye Safe Kids knows the rules for them.");
             Ui.button(this, body, has ? "Add another child" : "Add a child", !has, v -> {
                 Person p = st.newPerson();
                 st.save();
@@ -117,7 +117,7 @@ public final class SetupActivity extends Activity {
         // DONE
         page(body, "✅", Ui.PRIMARY_SOFT, "You're all set",
                 "Protection turns on now and stays on — it starts again by itself whenever the phone is unlocked or restarted.\n\n"
-                        + "Only a parent can switch it off, from EyeGuard's settings.");
+                        + "Only a parent can switch it off, from Eye Safe Kids's settings.");
         Ui.button(this, body, "Turn on protection", true, v -> {
             st.setupDone = true;
             st.wantRunning = true;
@@ -159,25 +159,25 @@ public final class SetupActivity extends Activity {
     private static String[] info(int which) {
         switch (which) {
             case Perms.CAMERA: return new String[]{"📷", "Use the front camera",
-                    "EyeGuard looks at faces to measure how close they are. Pictures are checked on the phone and thrown away immediately — never saved or sent.",
+                    "Eye Safe Kids looks at faces to measure how close they are. Pictures are checked on the phone and thrown away immediately — never saved or sent.",
                     "Allow camera"};
             case Perms.OVERLAY: return new String[]{"🌙", "Darken the screen over other apps",
-                    "Needed to cover YouTube, games or chats when someone is too close.\nFind EyeGuard in the list and switch it on.",
+                    "Needed to cover YouTube, games or chats when someone is too close.\nFind Eye Safe Kids in the list and switch it on.",
                     "Open setting"};
             case Perms.NOTIFY: return new String[]{"🔔", "Show a small notification",
                     "Android requires a notification while protection runs in the background.", "Allow notifications"};
             case Perms.TAMPER: return new String[]{"🧰", "Always on + tamper protection",
                     "Turns protection back on whenever the phone is unlocked, and (with a parent PIN) stops children from "
-                            + "force-stopping, restricting or uninstalling EyeGuard.\n\nTap the button, choose 'Installed apps' → EyeGuard → switch on.",
+                            + "force-stopping, restricting or uninstalling Eye Safe Kids.\n\nTap the button, choose 'Installed apps' → Eye Safe Kids → switch on.",
                     "Open Accessibility"};
             case Perms.BATTERY: return new String[]{"🔋", "Keep running in the background",
-                    "Stops the phone's battery saver from closing EyeGuard. EyeGuard itself is light on battery: "
+                    "Stops the phone's battery saver from closing Eye Safe Kids. Eye Safe Kids itself is light on battery: "
                             + "it sleeps when the screen is off and checks slowly when nobody is near.", "Allow"};
             case Perms.UPDATES: return new String[]{"⬆️", "Automatic updates",
-                    "Lets EyeGuard install its own new versions, so you never have to download an APK again.\nSwitch on 'Allow from this source'.",
+                    "Lets Eye Safe Kids install its own new versions, so you never have to download an APK again.\nSwitch on 'Allow from this source'.",
                     "Open setting"};
             default: return new String[]{"🔒", "Block uninstalling",
-                    "Makes EyeGuard a device admin so it can't be uninstalled without first being switched off in settings "
+                    "Makes Eye Safe Kids a device admin so it can't be uninstalled without first being switched off in settings "
                             + "(which the PIN protects). Also lets it lock the screen on older phones.", "Activate"};
         }
     }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition: Play installs updates. -->
+<resources>
+    <bool name="self_update">false</bool>
+</resources>

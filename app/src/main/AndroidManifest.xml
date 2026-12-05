@@ -11,7 +11,6 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="@string/app_name"
@@ -28,6 +27,7 @@
         </activity>
         <activity android:name=".SetupActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".PlansActivity" android:exported="false" />
         <activity android:name=".PersonActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CameraActivity" android:exported="false" android:screenOrientation="portrait" />
 
@@ -53,12 +53,10 @@
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".Updater$Result" android:exported="false" />
-
         <service
             android:name=".guard.TamperGuard"
             android:exported="true"
-            android:label="EyeGuard protection"
+            android:label="Eye Safe Kids protection"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

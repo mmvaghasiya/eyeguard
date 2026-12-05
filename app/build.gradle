@@ -8,14 +8,21 @@ def keystoreFile = System.getenv('KEYSTORE_FILE')
 
 android {
     namespace 'com.eyeguard.app'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
-        applicationId 'com.eyeguard.app'
+        applicationId 'com.eyesafekids.app'
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         versionCode vc
-        versionName "2.${vc}"
+        versionName "3.${vc}"
+    }
+
+    // direct = APK from our own site/GitHub, updates itself; play = Google Play edition (Play handles updates).
+    flavorDimensions 'store'
+    productFlavors {
+        direct { dimension 'store' }
+        play { dimension 'store' }
     }
 
     signingConfigs {

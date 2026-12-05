@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">EyeGuard</string>
+    <string name="app_name">Eye Safe Kids</string>
     <string name="tamper_summary">Keeps eye protection always on</string>
-    <string name="tamper_desc">EyeGuard uses this to keep eye protection switched on after the phone is unlocked, to lock the screen when a face is too close, and (when a parent PIN is set) to close system screens that could stop or uninstall EyeGuard. It only looks for EyeGuard\'s own name on Settings screens. It does not read, store or send anything you type or see.</string>
+    <string name="tamper_desc">Eye Safe Kids uses this to keep eye protection switched on after the phone is unlocked, to lock the screen when a face is too close, and (when a parent PIN is set) to close system screens that could stop or uninstall Eye Safe Kids. It only looks for Eye Safe Kids\'s own name on Settings screens. It does not read, store or send anything you type or see.</string>
 </resources>

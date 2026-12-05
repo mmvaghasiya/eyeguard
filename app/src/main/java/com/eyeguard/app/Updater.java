@@ -19,8 +19,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Keeps EyeGuard up to date from the project's GitHub "latest" release. On Android 12+ updates
- * install silently once EyeGuard has installed itself one time; older Android shows one "Update" tap.
+ * Keeps Eye Safe Kids up to date from the project's GitHub "latest" release. On Android 12+ updates
+ * install silently once Eye Safe Kids has installed itself one time; older Android shows one "Update" tap.
  * Android only accepts an update signed with the same key, so nobody else can replace the app.
  */
 public final class Updater {
@@ -47,8 +47,14 @@ public final class Updater {
         }
     }
 
+    /** False in the Google Play edition: Play updates the app itself. */
+    public static boolean enabled(Context c) {
+        return c.getResources().getBoolean(R.bool.self_update);
+    }
+
     /** Checks now and then (at most every 6 hours) in the background. */
     public static void maybeCheck(Context c) {
+        if (!enabled(c)) return;
         SharedPreferences sp = c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
         long last = sp.getLong("updateCheckedAt", 0);
         if (System.currentTimeMillis() - last < EVERY_MS) return;
@@ -69,12 +75,12 @@ public final class Updater {
                 long remote = v.getLong("versionCode");
                 long mine = installedVersion(c);
                 if (remote <= mine) {
-                    msg = "EyeGuard is up to date (version " + installedName(c) + ").";
+                    msg = "Eye Safe Kids is up to date (version " + installedName(c) + ").";
                 } else if (!c.getPackageManager().canRequestPackageInstalls()) {
-                    msg = "Version " + v.optString("versionName") + " is available. Allow 'Install unknown apps' for EyeGuard to update automatically.";
+                    msg = "Version " + v.optString("versionName") + " is available. Allow 'Install unknown apps' for Eye Safe Kids to update automatically.";
                 } else {
                     File apk = new File(c.getCacheDir(), "update.apk");
-                    try (OutputStream out = new FileOutputStream(apk)) { out.write(get(BASE + "EyeGuard.apk")); }
+                    try (OutputStream out = new FileOutputStream(apk)) { out.write(get(BASE + "Eye Safe Kids.apk")); }
                     install(c, apk);
                     msg = "Installing version " + v.optString("versionName") + "…";
                 }

@@ -88,6 +88,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private View overlay;
     private TextView overlayIcon, overlayTitle, overlayMsg, overlayDetail;
     private AudioFocusRequest focusReq;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady;
+    private long lastAlertAt;
 
     public static boolean isRunning() { return running; }
     public static String status() { return status; }
@@ -120,7 +123,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, note("Protecting eyes"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
             else startForeground(NOTE_ID, note("Protecting eyes"));
         } catch (Exception e) {
-            status = "Could not start: open EyeGuard and tap Start";
+            status = "Could not start: open Eye Safe Kids and tap Start";
             stopSelf();
             return;
         }
@@ -133,6 +136,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             return;
         }
         camera = new FrontCamera(this, this);
+        try {
+            tts = new android.speech.tts.TextToSpeech(this, st -> ttsReady = st == android.speech.tts.TextToSpeech.SUCCESS);
+        } catch (Exception ignored) {}
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
@@ -158,6 +164,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (camera != null) camera.stop();
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         hideOverlay();
+        if (tts != null) try { tts.shutdown(); } catch (Exception ignored) {}
         if (store != null) store.stats.flush();
         super.onDestroy();
     }
@@ -169,10 +176,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         }
     };
 
-    /** Camera runs only while the screen is on and EyeGuard's own camera screens are closed. */
+    /** Camera runs only while the screen is on and Eye Safe Kids's own camera screens are closed. */
     private void updateCamera() {
         if (camera == null) return;
-        boolean want = screenOn && !paused;
+        boolean want = screenOn && !paused && com.eyeguard.app.data.License.allowed(this);
+        if (screenOn && !paused && !com.eyeguard.app.data.License.allowed(this)) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
         if (want && !camera.isRunning()) {
             judge.reset();
             camera.intervalMs = INTERVALS[store.speed][0];
@@ -183,7 +191,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             camera.stop();
             endBlock(SystemClock.elapsedRealtime());
             store.stats.flush();
-            setStatus(paused ? "Paused while EyeGuard's camera screen is open" : "Sleeping (screen off)");
+            setStatus(paused ? "Paused while Eye Safe Kids's camera screen is open" : "Sleeping (screen off)");
         }
     }
 
@@ -245,6 +253,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 } else if (!faces.isEmpty()) {
                     safeStreak = 0;
                 }
+                if (r.tooClose && blockRules != null && !blockRules.blocksScreen() && now - lastAlertAt > 2500) alert(blockRules);
                 if (safeStreak >= 2) endBlock(now);                       // seen at a safe distance: screen back now
                 else if (faces.isEmpty() && covered && coveredSince > 0 && now - coveredSince > 1200) switchTo(COVERED);
                 else if (faces.isEmpty() && now - lastFaceAt > 2500 && now - lastCloseAt > 2500) endBlock(now); // phone put down
@@ -320,9 +329,24 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         lockedThisBlock = false;
         if ((reason == CLOSE || reason == LOST) && who != null) store.stats.tooClose(who);
         if ((reason == CLOSE || reason == LOST) && rules != null && rules.action == Rules.LOCK && lockNow()) return;
+        if ((reason == CLOSE || reason == LOST) && rules != null && !rules.blocksScreen()) { alert(rules); return; }
         final int rs = reason;
         final boolean pause = rules == null || rules.pauseMedia || reason == COVERED;
         main.post(() -> showOverlay(rs, pause, r));
+    }
+
+    /** Warning without covering the screen: beep, spoken message, or nothing (just counted). */
+    private void alert(Rules rules) {
+        lastAlertAt = SystemClock.elapsedRealtime();
+        if (rules.action == Rules.SOUND) {
+            try {
+                android.media.ToneGenerator tg = new android.media.ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90);
+                tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 450);
+                main.postDelayed(tg::release, 800);
+            } catch (Exception ignored) {}
+        } else if (rules.action == Rules.VOICE && tts != null && ttsReady) {
+            tts.speak("Too close! Please hold the phone farther away.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "eyeguard");
+        }
     }
 
     private void switchTo(int reason) {
@@ -410,7 +434,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (reason == COVERED) {
             overlayIcon.setText("🙈");
             overlayTitle.setText("Camera covered");
-            overlayMsg.setText("EyeGuard needs to see the front camera.\nUncover it to use the phone.");
+            overlayMsg.setText("Eye Safe Kids needs to see the front camera.\nUncover it to use the phone.");
         } else if (reason == BREAK) {
             overlayIcon.setText("🌳");
             overlayTitle.setText("Eye break!");
@@ -488,7 +512,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("EyeGuard is on")
+                .setContentTitle("Eye Safe Kids is on")
                 .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(pi)

@@ -4,7 +4,9 @@ import org.json.JSONObject;
 
 /** What happens for one person (or for everyone else): distance, action and eye breaks. */
 public final class Rules {
-    public static final int DARK = 0, LOCK = 1, DARK_THEN_LOCK = 2;
+    public static final int DARK = 0, LOCK = 1, DARK_THEN_LOCK = 2, SOUND = 3, VOICE = 4, SILENT = 5;
+
+    public boolean blocksScreen() { return action <= DARK_THEN_LOCK; }
 
     public boolean enabled = true;
     /** Minimum allowed distance in feet. */
@@ -42,7 +44,8 @@ public final class Rules {
     }
 
     public String summary() {
-        String a = action == DARK ? "darken" : action == LOCK ? "lock" : "darken, then lock";
+        String[] names = {"darken screen", "lock phone", "darken, then lock", "beep", "voice warning", "silent (log only)"};
+        String a = names[Math.max(0, Math.min(names.length - 1, action))];
         String s = (enabled ? "" : "OFF · ") + String.format(java.util.Locale.US, "%.1f ft · %s", limitFt, a);
         if (breakEveryMin > 0) s += " · break every " + breakEveryMin + " min";
         return s;
