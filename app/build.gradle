@@ -29,9 +29,9 @@ android {
         release {
             if (keystoreFile) {
                 storeFile file(keystoreFile)
-                storePassword System.getenv('KEYSTORE_PASS')
+                storePassword System.getenv('SIGN_PASS')
                 keyAlias 'eyeguard'
-                keyPassword System.getenv('KEYSTORE_PASS')
+                keyPassword System.getenv('SIGN_PASS')
             }
         }
     }

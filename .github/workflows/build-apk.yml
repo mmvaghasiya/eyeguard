@@ -30,16 +30,21 @@ jobs:
             KEY=$(printf '%s' "$CLEAN" | grep -oE '[A-Za-z0-9+/]{1000,}={0,2}' | head -1)
             printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/eyeguard.jks"
             echo "key fingerprint: $(sha256sum "$RUNNER_TEMP/eyeguard.jks" | cut -c1-16)"
-            keytool -list -keystore "$RUNNER_TEMP/eyeguard.jks" -storepass "$KEYSTORE_PASS" -alias eyeguard >/dev/null \
-              || { echo "::error::Signing key or KEYSTORE_PASS is wrong - re-paste both secrets from EyeGuard-signing-secrets.txt"; exit 1; }
+            # the password may have been pasted with extra words or spaces: try each word
+            PASS_OK=""
+            for P in "$KEYSTORE_PASS" $KEYSTORE_PASS; do
+              if keytool -list -keystore "$RUNNER_TEMP/eyeguard.jks" -storepass "$P" -alias eyeguard >/dev/null 2>&1; then PASS_OK="$P"; break; fi
+            done
+            [ -n "$PASS_OK" ] || { echo "::error::KEYSTORE_PASS is wrong - paste only the password line from EyeGuard-signing-secrets.txt"; exit 1; }
+            echo "::add-mask::$PASS_OK"
+            echo "SIGN_PASS=$PASS_OK" >> "$GITHUB_ENV"
+            echo "Signing key and password OK."
             echo "KEYSTORE_FILE=$RUNNER_TEMP/eyeguard.jks" >> "$GITHUB_ENV"
             echo "Using the permanent EyeGuard signing key."
           else
             echo "::warning::KEYSTORE_B64 secret not set - using a temporary key, so automatic updates will not work."
           fi
       - name: Build
-        env:
-          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
