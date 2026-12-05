@@ -76,6 +76,17 @@ jobs:
           gh release delete latest -R "$R" --yes --cleanup-tag || true
           gh release create latest EyeGuard.apk version.json -R "$R" --title "Eye Safe Kids 3.${VC}" \
             --notes "Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
+      - name: Publish the privacy policy to eyeguard-releases (public link for Google Play)
+        env:
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then exit 0; fi
+          git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" /tmp/rel
+          cp play/privacy-policy.md /tmp/rel/privacy-policy.md
+          cd /tmp/rel
+          git -c user.name=ci -c user.email=ci@localhost add privacy-policy.md
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Update privacy policy" || exit 0
+          git push -q origin HEAD
       - name: Keep a copy on the apk branch
         run: |
           mkdir /tmp/apk && cp EyeGuard.apk EyeSafeKids-play.aab version.json /tmp/apk/
