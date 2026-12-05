@@ -42,4 +42,4 @@ We do not sell, rent or share personal data with anyone. We do not use advertisi
 - Delete profiles and face codes in the app, or uninstall the app to remove everything.
 
 ## 9. Contact
-Questions or requests: **[YOUR SUPPORT EMAIL]**
+Questions or requests: **support.scankar@gmail.com**

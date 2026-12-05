@@ -1,7 +1,7 @@
 # Google Play store listing – Eye Safe Kids
 
 ## App name (max 30 characters)
-Eye Safe Kids – Screen Distance
+Eye Safe Kids: Screen Distance
 
 ## Short description (max 80 characters)
 Darkens the screen when kids hold the phone too close. Eye breaks + PIN lock.
@@ -53,5 +53,5 @@ Parenting (alternative: Health & Fitness)
 screen distance, eye care kids, myopia, parental control, eye protection, screen time
 
 ## Contact details
-Email: [YOUR SUPPORT EMAIL] · Website: optional
+Email: support.scankar@gmail.com · Website: optional
 Privacy policy URL: https://github.com/mmvaghasiya/eyeguard-releases/blob/main/privacy-policy.md

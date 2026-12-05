@@ -115,6 +115,12 @@ public final class SettingsActivity extends Activity {
         LinearLayout pr = Ui.card(this, body);
         Ui.note(this, pr, "Camera pictures are checked on this phone and thrown away straight away. Nothing is uploaded. "
                 + "Faces are saved only as anonymous number codes, never as photos.");
+        Ui.row(this, pr, Ui.icon(this, "\u2709\uFE0F", Ui.BLUE_SOFT, 40), "Help & support", "support.scankar@gmail.com", null, v -> {
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:support.scankar@gmail.com"))
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Eye Safe Kids help (" + Updater.installedName(this) + ")"));
+            } catch (Exception ignored) {}
+        });
         Ui.space(this, body, 6);
         Ui.button(this, body, "Run setup again", false, v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 1)));
     }
