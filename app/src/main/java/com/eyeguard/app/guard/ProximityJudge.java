@@ -138,6 +138,8 @@ public final class ProximityJudge {
                 s.label = "Checking who…";
             }
             if (st.requireFacing && !s.facing) s.ignored = true;
+            // Faces only: a weak detection that doesn't have a face's shape (pattern, toy, poster) is ignored.
+            if (!f.trusted && f.score < 0.75f) { s.ignored = true; s.label = "Not a face"; }
             s.tooClose = !s.ignored && worst < 1f;
             if (!s.ignored && worst < r.worstRatio) { r.worstRatio = worst; r.worst = s; }
             r.tooClose |= s.tooClose;

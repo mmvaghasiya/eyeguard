@@ -17,6 +17,11 @@ public final class HelpActivity extends Activity {
                     "• Green card: shows if protection is on. 'Turn on' starts it.\n• Premium: your trial or plan.\n• Today: how often each child was too close and their screen time.\n• Children: tap a child to change their rules.\n• Everyone else: rules for faces that are not one of your children.\n• Test distance live: see what the camera sees, with names and distances.\n• ⚙ Settings: speed, sensitivity, PIN, language and more.\n• 🔒 Lock parent controls: hand the phone back to your child."},
             {"🧒", "Adding a child",
                     "1. Tap '+ Add a child' and type their name.\n2. Set their safe distance (1–1.5 ft is good for phones).\n3. Scan their face: only them in front of the camera, good light, slowly turn the head a little.\n4. Calibrate distance: hold the phone exactly 1 ft (30 cm) from their eyes with a tape measure and tap Measure.\n\nTip: scan again with and without glasses, in day and evening light."},
+            {"📱", "Apps to protect and battery",
+                    "Settings → When to protect. Choose the apps (YouTube, Netflix, Instagram, games…) in which Eye Safe Kids should watch the distance; "
+                            + "in every other app, such as Maps, the camera stays off. 'How often to check': Always watches all the time; "
+                            + "15 s to 10 min turns the camera on for a few seconds at slightly random times, and keeps watching while a face is near the limit. "
+                            + "Longer gaps save more battery. Android's 'Usage access' is needed so Eye Safe Kids knows which app is open."},
             {"📏", "Safe distance",
                     "Drag the slider, tap − / +, or tap the big number to type any value such as 1.8 or 2.5. Closer than this and the screen reacts. Eye doctors suggest at least 30–40 cm (1–1.3 ft) for phones and more for tablets."},
             {"🌙", "When too close (alert styles)",

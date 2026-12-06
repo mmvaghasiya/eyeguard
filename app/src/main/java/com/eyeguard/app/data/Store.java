@@ -34,6 +34,20 @@ public final class Store {
     /** Block when the camera is covered, or when a face that was too close slips out of view. */
     public boolean strict = true;
     public boolean requireFacing = false;
+    /** true = protect only while one of {@link #apps} is open; false = in every app. */
+    public boolean onlyChosenApps = true;
+    public final java.util.Set<String> apps = new java.util.LinkedHashSet<>();
+    /** 0 = check all the time; otherwise seconds between short camera checks (saves battery). */
+    public int checkEverySec = 0;
+    /** Popular video, social and game apps, ticked by default when installed. */
+    public static final String[] POPULAR_APPS = {
+            "com.google.android.youtube", "com.google.android.apps.youtube.kids", "com.netflix.mediaclient",
+            "com.instagram.android", "com.snapchat.android", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+            "com.facebook.katana", "com.whatsapp", "in.startv.hotstar", "com.jio.jioplay.tv", "com.jio.media.ondemand",
+            "com.amazon.avod.thirdpartyclient", "com.mxtech.videoplayer.ad", "com.graymatrix.did", "com.sonyliv",
+            "com.roblox.client", "com.mojang.minecraftpe", "com.dts.freefireth", "com.dts.freefiremax", "com.pubg.imobile",
+            "com.supercell.clashofclans", "com.kiloo.subwaysurf", "com.outfit7.mytalkingtomfree", "com.discord",
+            "com.twitch.android.app", "com.google.android.apps.youtube.music", "com.spotify.music", "org.telegram.messenger"};
     public boolean wantRunning = false;
     public boolean setupDone = false;
     public String pinHash = "";
@@ -71,6 +85,17 @@ public final class Store {
         sensitivity = sp.getInt("sensitivity", 1);
         strict = sp.getBoolean("strict", true);
         requireFacing = sp.getBoolean("requireFacing2", false);
+        onlyChosenApps = sp.getBoolean("onlyChosenApps", true);
+        checkEverySec = sp.getInt("checkEverySec", 0);
+        apps.clear();
+        if (sp.contains("apps")) {
+            try {
+                JSONArray a = new JSONArray(sp.getString("apps", "[]"));
+                for (int i = 0; i < a.length(); i++) apps.add(a.getString(i));
+            } catch (Exception ignored) {}
+        } else {
+            java.util.Collections.addAll(apps, POPULAR_APPS);
+        }
         wantRunning = sp.getBoolean("wantRunning", false);
         setupDone = sp.getBoolean("setupDone", false);
         pinHash = sp.getString("pin", "");
@@ -119,6 +144,9 @@ public final class Store {
                     .putInt("sensitivity", sensitivity)
                     .putBoolean("strict", strict)
                     .putBoolean("requireFacing2", requireFacing)
+                    .putBoolean("onlyChosenApps", onlyChosenApps)
+                    .putInt("checkEverySec", checkEverySec)
+                    .putString("apps", new JSONArray(apps).toString())
                     .putBoolean("wantRunning", wantRunning)
                     .putBoolean("setupDone", setupDone)
                     .putString("pin", pinHash)
@@ -170,6 +198,10 @@ public final class Store {
         sensitivity = 1;
         strict = true;
         requireFacing = false;
+        onlyChosenApps = true;
+        checkEverySec = 0;
+        apps.clear();
+        java.util.Collections.addAll(apps, POPULAR_APPS);
         pinHash = "";
         sp.edit().clear().putBoolean("setupDone", setupDone).putBoolean("wantRunning", wantRunning).apply();
         save();

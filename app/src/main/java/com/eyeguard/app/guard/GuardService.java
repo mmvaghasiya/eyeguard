@@ -78,7 +78,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private Rules blockRules;
     private String blockWho;
     private long blockStart, lastCloseAt, lastNearAt, lastFaceAt, coveredSince, breakEnd, lastFrameAt;
-    private int closeStreak, safeStreak;
+    private int closeStreak, safeStreak, nearFrames;
     private boolean lockedThisBlock;
     private Rules lastNearRules;
     private String lastNearWho;
@@ -147,7 +147,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         registerReceiver(screenReceiver, f);
         screenOn = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
         startCoverSensors();
+        fg = new ForegroundApp(this);
         updateCamera();
+        main.post(poll);
     }
 
     @Override
@@ -175,27 +177,82 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             screenOn = !Intent.ACTION_SCREEN_OFF.equals(i.getAction());
-            updateCamera();
+            main.removeCallbacks(poll);
+            if (screenOn) main.post(poll); else updateCamera();
         }
     };
 
-    /** Camera runs only while the screen is on and Eye Safe Kids's own camera screens are closed. */
+    // ------------------------------------------------------------------ when the camera runs
+    // Battery: the camera runs only while the screen is on, one of the chosen apps is in front, and
+    // (with spot checks) only for a few seconds every N seconds. A face near the limit switches to
+    // continuous checking until it has been safe for a while.
+    private static final long CHECK_WINDOW_MS = 4000, STAY_ON_MS = 20000;
+    private ForegroundApp fg;
+    private String fgPkg = "";
+    private volatile long checkUntil, nextCheckAt, stayOnUntil;
+    private boolean appWasOk;
+    private int safeFramesThisCheck;
+    private final java.util.Random rnd = new java.util.Random();
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            updateCamera();
+            if (screenOn) main.postDelayed(this, 1000);
+        }
+    };
+
+    private boolean appOk() {
+        if (!store.onlyChosenApps) return true;
+        if (!ForegroundApp.allowed(this)) return true;   // can't tell which app is open: protect everywhere
+        fgPkg = fg.get();
+        return store.apps.contains(fgPkg);
+    }
+
+    private long nextGap() {
+        long base = store.checkEverySec * 1000L;
+        return (long) (base * (0.7 + 0.6 * rnd.nextDouble()));   // a little random, so children can't time it
+    }
+
+    /** Decides, about once a second, whether the camera should be running right now. */
     private void updateCamera() {
         if (camera == null) return;
-        boolean want = screenOn && !paused && com.eyeguard.app.data.License.allowed(this);
-        if (screenOn && !paused && !com.eyeguard.app.data.License.allowed(this)) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
+        long now = SystemClock.elapsedRealtime();
+        boolean licensed = com.eyeguard.app.data.License.allowed(this);
+        boolean base = screenOn && !paused && licensed;
+        boolean app = base && appOk();
+        if (app && !appWasOk) { checkUntil = now + CHECK_WINDOW_MS; nextCheckAt = 0; }   // chosen app just opened: check at once
+        appWasOk = app;
+        boolean spot = store.checkEverySec > 0;
+        if (app && spot && checkUntil < now && nextCheckAt > 0 && now >= nextCheckAt) checkUntil = now + CHECK_WINDOW_MS;
+        boolean want = app && (!spot || now < checkUntil || now < stayOnUntil || state != NONE);
+
+        if (screenOn && !paused && !licensed) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
         if (want && !camera.isRunning()) {
             judge.reset();
+            safeFramesThisCheck = 0;
             camera.intervalMs = INTERVALS[store.speed][0];
             camera.start();
             com.eyeguard.app.Updater.maybeCheck(this);
             setStatus(store.anythingProtected() ? "Protecting eyes" : "Nobody is switched on: add a child or turn on 'Everyone else'");
         } else if (!want && camera.isRunning()) {
             camera.stop();
-            endBlock(SystemClock.elapsedRealtime());
+            endBlock(now);
             store.stats.flush();
-            setStatus(paused ? "Paused while Eye Safe Kids's camera screen is open" : "Sleeping (screen off)");
+            if (app && spot) nextCheckAt = now + nextGap();
         }
+        if (!want) {
+            if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
+            else if (!screenOn) setStatus("Sleeping (screen off)");
+            else if (licensed && !app) setStatus("Waiting · works only in the apps you chose");
+            else if (licensed) setStatus(com.eyeguard.app.L.f("Protecting · checks every %s", spotLabel(store.checkEverySec)));
+        }
+    }
+
+    public static String spotLabel(int sec) {
+        if (sec <= 0) return com.eyeguard.app.L.t("Always");
+        if (sec < 60) return sec + " s";
+        return (sec / 60) + " min";
     }
 
     @Override
@@ -222,7 +279,14 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         List<Face> faces = engine.scan(frame, scan);
         if (!faces.isEmpty()) lastFaceAt = now;
         ProximityJudge.Result r = judge.judge(faces, frame, cam.focalPx, store, engine, now);
+        if (r.worst != null && r.worstRatio < 1.25f) nearFrames++; else if (!faces.isEmpty()) nearFrames = 0;
         if (r.worst != null && r.worstRatio < 1.25f) { lastNearAt = now; lastNearRules = r.worst.rules; lastNearWho = r.worst.who; }
+        if (r.worst != null && r.worstRatio < 1.35f) stayOnUntil = now + STAY_ON_MS;   // near the limit: keep watching
+        if (store.checkEverySec > 0 && state == NONE && now > stayOnUntil) {
+            // spot check: a few clear frames of a face at a safe distance are enough
+            if (!faces.isEmpty() && !r.tooClose) safeFramesThisCheck++;
+            if (safeFramesThisCheck >= 3 && checkUntil > now) { checkUntil = now; main.post(this::updateCamera); }
+        }
 
         String breakWho = state == NONE ? trackWatching(r, now, dt) : null;
 
@@ -230,10 +294,10 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             case NONE:
                 if (r.tooClose) {
                     closeStreak++;
-                    if (store.sensitivity >= 1 || r.worstRatio < 0.95f || closeStreak >= 2) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
+                    if (closeStreak >= 2 || (store.sensitivity >= 2 && r.worstRatio < 0.8f)) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
                 } else {
                     closeStreak = 0;
-                    if (store.strict && faces.isEmpty() && lastNearRules != null && now - lastNearAt < 700) {
+                    if (store.strict && faces.isEmpty() && nearFrames >= 2 && lastNearRules != null && now - lastNearAt < 700) {
                         // A face that was at the edge of "too close" slipped out of view (moved even closer,
                         // or the phone was tilted away from it): keep the eyes protected.
                         startBlock(LOST, lastNearRules, lastNearWho, now, r);
@@ -392,10 +456,13 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         long now = SystemClock.elapsedRealtime();
         if (lastMean >= 45) brightAt = now;
         if (!blank) return false;
-        if (hasProx && proxNear) return true;                 // something pressed over the top of the phone
-        if (hasLight && lux >= 0) return lux >= 20;           // room is lit but the camera sees nothing
+        if (hasProx && proxNear) return true;                 // finger or hand pressed over the top of the phone
+        // Lens taped over: the picture is truly black (not a plain wall, ceiling or car roof) while the
+        // room is bright.
+        boolean black = lastMean < 16 && lastSd < 3.5;
+        if (hasLight && lux >= 0) return black && lux >= 40;
         if (hasProx) return false;                            // no light sensor: trust the proximity sensor only
-        return state == COVERED || now - brightAt < 1500;     // no sensors: only a sudden switch from a clear picture
+        return black && (state == COVERED || now - brightAt < 1500);   // no sensors: only a sudden switch to black
     }
 
     /** True when the picture is nearly uniform: finger, tape or sticker on the lens, a dark room, or camera off. */
@@ -600,6 +667,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void setStatus(String s) {
+        if (s.equals(status)) return;
         status = s;
         main.post(() -> {
             try { getSystemService(NotificationManager.class).notify(NOTE_ID, note(s)); } catch (Exception ignored) {}

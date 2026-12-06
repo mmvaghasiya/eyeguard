@@ -39,6 +39,7 @@ public final class SetupActivity extends Activity {
         steps.add(CONSENT);
         steps.add(Perms.CAMERA);
         steps.add(Perms.OVERLAY);
+        steps.add(Perms.USAGE);
         if (Build.VERSION.SDK_INT >= 33) steps.add(Perms.NOTIFY);
         if (Perms.available(this, Perms.TAMPER)) steps.add(Perms.TAMPER);
         steps.add(Perms.BATTERY);
@@ -54,7 +55,7 @@ public final class SetupActivity extends Activity {
 
     private int step() { return steps.get(pos); }
     private static boolean isPerm(int s) { return s >= 0 && s < Perms.COUNT; }
-    private static boolean required(int s) { return s == Perms.CAMERA || s == Perms.OVERLAY || s == Perms.NOTIFY; }
+    private static boolean required(int s) { return s == Perms.CAMERA || s == Perms.OVERLAY || s == Perms.NOTIFY || s == Perms.USAGE; }
 
     @Override
     protected void onResume() {
@@ -217,6 +218,11 @@ public final class SetupActivity extends Activity {
                     "Allow camera"};
             case Perms.OVERLAY: return new String[]{"🌙", "Darken the screen over other apps",
                     "Needed to cover YouTube, games or chats when someone is too close. Find Eye Safe Kids in the list and switch it on.",
+                    "Open setting"};
+            case Perms.USAGE: return new String[]{"📱", "Know which app is open",
+                    "So the camera works only in the apps you choose (YouTube, games, chats…) and stays off in Maps and everything else. "
+                            + "This saves a lot of battery. Find Eye Safe Kids in the list and switch on 'Permit usage access'. "
+                            + "Eye Safe Kids only checks which app is in front; nothing is saved or sent.",
                     "Open setting"};
             case Perms.NOTIFY: return new String[]{"🔔", "Show a small notification",
                     "Android requires a notification while protection runs in the background.", "Allow notifications"};

@@ -16,8 +16,8 @@ import com.eyeguard.app.guard.TamperGuard;
 
 /** Every permission Eye Safe Kids uses, how to check it and where to grant it. */
 public final class Perms {
-    public static final int CAMERA = 0, OVERLAY = 1, NOTIFY = 2, TAMPER = 3, ADMIN = 4, BATTERY = 5, UPDATES = 6;
-    public static final int COUNT = 7;
+    public static final int CAMERA = 0, OVERLAY = 1, NOTIFY = 2, TAMPER = 3, ADMIN = 4, BATTERY = 5, UPDATES = 6, USAGE = 7;
+    public static final int COUNT = 8;
 
     private Perms() {}
 
@@ -30,6 +30,7 @@ public final class Perms {
             case ADMIN: return !available(c, ADMIN) || ((DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE)).isAdminActive(admin(c));
             case BATTERY: return ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName());
             case UPDATES: return !Updater.enabled(c) || c.getPackageManager().canRequestPackageInstalls();
+            case USAGE: return com.eyeguard.app.guard.ForegroundApp.allowed(c);
         }
         return true;
     }
@@ -87,6 +88,10 @@ public final class Perms {
                 }
                 case BATTERY: a.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); break;
                 case UPDATES: a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse(pkg))); break;
+                case USAGE:
+                    try { a.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse(pkg))); }
+                    catch (Exception e) { a.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+                    break;
             }
         } catch (Exception e) {
             openAppInfo(a);

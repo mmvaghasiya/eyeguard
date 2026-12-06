@@ -28,6 +28,13 @@ public final class SettingsActivity extends Activity {
         build();
     }
 
+    private String checkNote() {
+        if (st.checkEverySec <= 0)
+            return L.t("The camera watches all the time while a chosen app is open. Safest, uses the most battery.");
+        return L.f("The camera turns on for a few seconds about every %s (a little random, so children can't time it). "
+                + "If a face is near the limit it keeps watching until it is safe again. Saves a lot of battery.", GuardService.spotLabel(st.checkEverySec));
+    }
+
     private void build() {
         LinearLayout body = Ui.screen(this, "Settings", "Only parents can see this page.", true);
 
@@ -47,6 +54,30 @@ public final class SettingsActivity extends Activity {
                                 .setOnCancelListener(d -> build()).show();
                     }
                 });
+
+        Ui.section(this, body, "When to protect");
+        LinearLayout wp = Ui.card(this, body);
+        Ui.row(this, wp, Ui.icon(this, "📱", Ui.PRIMARY_SOFT, 44), "Apps to protect",
+                st.onlyChosenApps ? L.f("Only while one of %d chosen apps is open", st.apps.size()) : L.t("In every app"), null,
+                v -> startActivity(new Intent(this, AppsActivity.class)));
+        Ui.divider(this, wp);
+        Ui.title(this, wp, "How often to check");
+        final int[] secs = {0, 15, 30, 60, 120, 300, 600};
+        String[] labels = {"Always", "15 s", "30 s", "1 min", "2 min", "5 min", "10 min", "Custom…"};
+        int sel = 7;
+        for (int i = 0; i < secs.length; i++) if (secs[i] == st.checkEverySec) sel = i;
+        final TextView howNote = Ui.note(this, null, checkNote());
+        Ui.choices(this, wp, labels, sel, i -> {
+            if (i < secs.length) { st.checkEverySec = secs[i]; st.save(); howNote.setText(checkNote()); return; }
+            Ui.askText(this, "Check every how many minutes? (1–60)", st.checkEverySec >= 60 ? String.valueOf(st.checkEverySec / 60) : "", false, t -> {
+                try {
+                    int m = Math.max(1, Math.min(60, Integer.parseInt(t.trim())));
+                    st.checkEverySec = m * 60; st.save();
+                } catch (Exception ignored) {}
+                build();
+            });
+        });
+        wp.addView(howNote);
 
         Ui.section(this, body, "Language");
         LinearLayout lg = Ui.card(this, body);
@@ -113,7 +144,7 @@ public final class SettingsActivity extends Activity {
         String[][] items = {
                 {"📷", "Camera"}, {"🌙", "Darken over other apps"}, {"🔔", "Notification"},
                 {"🧰", "Always on + tamper protection"}, {"🔒", "Block uninstalling"},
-                {"🔋", "Run in background"}, {"⬆️", "Automatic updates"}};
+                {"🔋", "Run in background"}, {"⬆️", "Automatic updates"}, {"📱", "Know which app is open"}};
         boolean firstRow = true;
         for (int i = 0; i < Perms.COUNT; i++) {
             final int which = i;
