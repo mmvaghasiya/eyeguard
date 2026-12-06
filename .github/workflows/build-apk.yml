@@ -74,7 +74,8 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then echo "::warning::RELEASES_TOKEN secret not set - phones can't auto-update yet."; exit 0; fi
           R=${{ github.repository_owner }}/eyeguard-releases
           gh release delete latest -R "$R" --yes --cleanup-tag || true
-          gh release create latest EyeGuard.apk version.json -R "$R" --title "Eye Safe Kids 3.${VC}" \
+          cp EyeGuard.apk "Eye Safe Kids.apk"   # name asked for by app versions 3.101-3.117
+          gh release create latest EyeGuard.apk "Eye Safe Kids.apk" version.json -R "$R" --title "Eye Safe Kids 3.${VC}" \
             --notes "Download EyeGuard.apk and open it on the phone to install. Installed apps update themselves."
       - name: Publish the privacy policy to eyeguard-releases (public link for Google Play)
         env:

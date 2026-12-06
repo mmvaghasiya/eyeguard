@@ -80,12 +80,12 @@ public final class Updater {
                     msg = L.f("Version %s is available. Allow 'Install unknown apps' for Eye Safe Kids to update automatically.", v.optString("versionName"));
                 } else {
                     File apk = new File(c.getCacheDir(), "update.apk");
-                    try (OutputStream out = new FileOutputStream(apk)) { out.write(get(BASE + "Eye Safe Kids.apk")); }
+                    try (OutputStream out = new FileOutputStream(apk)) { out.write(get(BASE + "EyeGuard.apk")); }
                     install(c, apk);
                     msg = L.f("Installing version %s…", v.optString("versionName"));
                 }
             } catch (Exception e) {
-                msg = L.t("Could not check for updates.") + " (" + e.getClass().getSimpleName() + ")";
+                msg = L.t("Could not check for updates.") + " (" + (e.getMessage() != null && e.getMessage().startsWith("HTTP") ? e.getMessage() : e.getClass().getSimpleName()) + ")";
             }
             lastMessage = msg;
             busy = false;
