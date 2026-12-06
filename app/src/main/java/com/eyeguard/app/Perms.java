@@ -44,7 +44,8 @@ public final class Perms {
     }
 
     public static boolean allEssential(Context c) {
-        return ok(c, CAMERA) && ok(c, OVERLAY) && ok(c, TAMPER);
+        return ok(c, CAMERA) && ok(c, OVERLAY) && ok(c, TAMPER)
+                && (!com.eyeguard.app.data.Store.get(c).onlyChosenApps || ok(c, USAGE));
     }
 
     static ComponentName admin(Context c) { return new ComponentName(c, AdminReceiver.class); }

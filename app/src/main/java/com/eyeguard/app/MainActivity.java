@@ -95,7 +95,13 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        if (!Perms.allEssential(this)) {
+        if (st.onlyChosenApps && !Perms.ok(this, Perms.USAGE)) {
+            LinearLayout w = Ui.card(this, body);
+            w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
+            Ui.row(this, w, Ui.icon(this, "📱", Color.WHITE, 44), "Protection is waiting",
+                    "Allow 'Usage access' so Eye Safe Kids knows when one of your chosen apps is open. Tap to turn it on.", null,
+                    v -> Perms.request(this, Perms.USAGE));
+        } else if (!Perms.allEssential(this)) {
             LinearLayout w = Ui.card(this, body);
             w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
             Ui.row(this, w, Ui.icon(this, "⚠️", Color.WHITE, 44), "Finish setup",

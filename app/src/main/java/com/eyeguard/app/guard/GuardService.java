@@ -202,11 +202,20 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         }
     };
 
+    private boolean usageMissing;
+
+    /** True only while one of the chosen apps is in front (or when the parent chose "every app"). */
     private boolean appOk() {
+        usageMissing = false;
         if (!store.onlyChosenApps) return true;
-        if (!ForegroundApp.allowed(this)) return true;   // can't tell which app is open: protect everywhere
+        if (!ForegroundApp.allowed(this)) { usageMissing = true; return false; }   // can't tell: stay off
         fgPkg = fg.get();
-        return store.apps.contains(fgPkg);
+        return !fgPkg.isEmpty() && store.apps.contains(fgPkg);
+    }
+
+    private String appName(String pkg) {
+        try { return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); }
+        catch (Exception e) { return pkg; }
     }
 
     private long nextGap() {
@@ -234,7 +243,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             camera.intervalMs = INTERVALS[store.speed][0];
             camera.start();
             com.eyeguard.app.Updater.maybeCheck(this);
-            setStatus(store.anythingProtected() ? "Protecting eyes" : "Nobody is switched on: add a child or turn on 'Everyone else'");
+            setStatus(!store.anythingProtected() ? "Nobody is switched on: add a child or turn on 'Everyone else'"
+                    : store.onlyChosenApps ? com.eyeguard.app.L.f("Protecting eyes in %s", appName(fgPkg)) : "Protecting eyes");
         } else if (!want && camera.isRunning()) {
             camera.stop();
             endBlock(now);
@@ -244,6 +254,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (!want) {
             if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
             else if (!screenOn) setStatus("Sleeping (screen off)");
+            else if (licensed && usageMissing) setStatus("Waiting · allow 'Usage access' in Eye Safe Kids to start");
             else if (licensed && !app) setStatus("Waiting · works only in the apps you chose");
             else if (licensed) setStatus(com.eyeguard.app.L.f("Protecting · checks every %s", spotLabel(store.checkEverySec)));
         }
