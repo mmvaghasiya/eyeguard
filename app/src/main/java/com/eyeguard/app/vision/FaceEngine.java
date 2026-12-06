@@ -34,6 +34,10 @@ public final class FaceEngine {
         shortRange = BlazeFace.shortRange(new NnModel(o.open("face_detection_short_range.nnm")));
         fullRange = BlazeFace.fullRange(new NnModel(o.open("face_detection_full_range.nnm")));
         embedder = new FaceEmbedder(new NnModel(o.open("mobile_face_net.nnm")));
+        // Keep weaker detections too, so a face that is partly covered by a hand is still followed.
+        // ProximityJudge only counts a weak detection where a clear face was just seen.
+        shortRange.minScore = 0.38f;
+        fullRange.minScore = 0.42f;
     }
 
     public static synchronized FaceEngine get(Opener o) throws IOException {

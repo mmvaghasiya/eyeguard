@@ -174,15 +174,35 @@ public final class Store {
     public synchronized void remove(Person p) { people.remove(p); }
 
     /** Best matching saved person for a face vector, or null when it is nobody we know. */
-    public synchronized Person match(float[] emb) {
-        Person best = null;
-        float bs = -1;
-        for (Person p : people)
+    public static final class Match {
+        /** Best person, or null; {@code sure} only when clearly better than everyone else. */
+        public Person person;
+        public float score = -1, second = -1;
+        public boolean sure;
+    }
+
+    /**
+     * Compares a face code with everyone saved. Each person's score is the average of their two best
+     * samples (one lucky sample is not enough), and the winner must beat the next person clearly.
+     */
+    public synchronized Match match(float[] emb) {
+        Match m = new Match();
+        for (Person p : people) {
+            float b1 = -1, b2 = -1;
             for (float[] f : p.faces) {
                 float s = com.eyeguard.app.vision.FaceEmbedder.cosine(emb, f);
-                if (s > bs) { bs = s; best = p; }
+                if (s > b1) { b2 = b1; b1 = s; } else if (s > b2) b2 = s;
             }
-        return bs >= MATCH_THRESHOLD ? best : null;
+            if (b1 < 0) continue;
+            float sc = b2 < 0 ? b1 : (b1 * 0.6f + b2 * 0.4f);
+            if (sc > m.score) { m.second = m.score; m.score = sc; m.person = p; }
+            else if (sc > m.second) m.second = sc;
+        }
+        boolean clear = m.score >= MATCH_THRESHOLD && m.score - Math.max(0, m.second) >= 0.06f;
+        if (!clear) m.person = m.score >= MATCH_THRESHOLD ? m.person : null;
+        m.sure = clear || m.score < 0.42f;   // clearly someone, or clearly nobody saved
+        if (m.score < MATCH_THRESHOLD) m.person = null;
+        return m;
     }
 
     /** Multiplier on every safe distance: higher sensitivity reacts a little before the limit. */

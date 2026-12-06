@@ -40,7 +40,9 @@ import java.util.Locale;
 /** Live camera screen used to scan a face, calibrate distance, or test the distance reading. */
 public final class CameraActivity extends Activity implements FrontCamera.Listener {
     public static final int MODE_TEST = 0, MODE_ENROLL = 1, MODE_CALIBRATE = 2;
-    private static final int ENROLL_TARGET = 12;
+    private static final int ENROLL_TARGET = 15;
+    private static final String[] ENROLL_HINTS = {"Look straight at the screen", "Turn your head a little to the left",
+            "Turn your head a little to the right", "Chin up a little", "Chin down a little", "Look straight again"};
 
     private int mode;
     private Store st;
@@ -197,7 +199,7 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
             }
             if (faces.size() > 1) status = L.f("More than one face — only %s please", person.name);
             else if (best == null) status = L.t("Looking for a face…");
-            if (measuring && best != null && faces.size() == 1 && best.score > 0.75f) {
+            if (measuring && best != null && faces.size() == 1 && best.score > 0.8f) {
                 if (mode == MODE_ENROLL) collectEnroll(frame, best);
                 else collectCalib(frame, best, c.focalPx);
             }
@@ -210,12 +212,32 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         });
     }
 
+    /** Keeps only clear views: sharp, big enough, eyes visible, not a side profile; skips near-copies. */
     private void collectEnroll(YuvSource frame, Face f) {
-        if (!f.trusted || !f.eyesFacing()) return;
+        if (!f.trusted || !f.eyesFacing() || f.width() < 70) return;
+        float nb = f.noseBalance();
+        if (nb < 0.25f || nb > 0.75f || Math.abs(f.roll()) > 25) return;
         float[] e = eng.embed(frame, f);
+        if (eng.embedder.lastSharpness < 0.06f) return;                    // blurry: moving or out of focus
         synchronized (newFaces) {
-            for (float[] o : newFaces) if (FaceEmbedder.cosine(o, e) > 0.96f) return; // too similar, skip
+            for (float[] o : newFaces) if (FaceEmbedder.cosine(o, e) > 0.95f) return; // too similar, skip
             newFaces.add(e);
+        }
+    }
+
+    /** Drops samples that don't look like the rest (someone else stepped in, bad frame). */
+    private static void dropOutliers(List<float[]> fs) {
+        if (fs.size() < 4) return;
+        for (int pass = 0; pass < 2; pass++) {
+            int worst = -1;
+            float ws = 1;
+            for (int i = 0; i < fs.size(); i++) {
+                float s = 0;
+                for (int j = 0; j < fs.size(); j++) if (i != j) s += FaceEmbedder.cosine(fs.get(i), fs.get(j));
+                s /= fs.size() - 1;
+                if (s < ws) { ws = s; worst = i; }
+            }
+            if (worst >= 0 && ws < 0.45f) fs.remove(worst); else break;
         }
     }
 
@@ -236,14 +258,19 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
         synchronized (newFaces) { got = mode == MODE_ENROLL ? newFaces.size() : eyeAngles.size(); }
         final int prog = mode == MODE_ENROLL ? Math.max(got * 100 / ENROLL_TARGET, (int) (el / 120)) : (int) Math.min(100, el / 30);
         runOnUiThread(() -> bar.setProgress(Math.min(100, prog)));
-        boolean done = mode == MODE_ENROLL ? (got >= ENROLL_TARGET || el > 12000) : el > 3000;
+        if (mode == MODE_ENROLL) {
+            final String hint = L.t(ENROLL_HINTS[(int) Math.min(ENROLL_HINTS.length - 1, el / 2600)]);
+            runOnUiThread(() -> big.setText(hint));
+        }
+        boolean done = mode == MODE_ENROLL ? (got >= ENROLL_TARGET || el > 16000) : el > 3000;
         if (!done) return;
         measuring = false;
         final String msg;
         boolean ok;
         synchronized (newFaces) {
             if (mode == MODE_ENROLL) {
-                ok = newFaces.size() >= 3;
+                dropOutliers(newFaces);
+                ok = newFaces.size() >= 4;
                 if (ok) {
                     person.faces.addAll(newFaces);
                     while (person.faces.size() > Store.MAX_FACES) person.faces.remove(0);

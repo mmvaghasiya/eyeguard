@@ -274,9 +274,10 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
         boolean covered = store.strict && isCovered(frame);
         checkDarkRoom(now);
-        if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
 
         List<Face> faces = engine.scan(frame, scan);
+        if (!faces.isEmpty()) covered = false;   // a face is visible: judge the face instead
+        if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
         if (!faces.isEmpty()) lastFaceAt = now;
         ProximityJudge.Result r = judge.judge(faces, frame, cam.focalPx, store, engine, now);
         if (r.worst != null && r.worstRatio < 1.25f) nearFrames++; else if (!faces.isEmpty()) nearFrames = 0;
@@ -297,7 +298,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     if (closeStreak >= 2 || (store.sensitivity >= 2 && r.worstRatio < 0.8f)) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
                 } else {
                     closeStreak = 0;
-                    if (store.strict && faces.isEmpty() && nearFrames >= 2 && lastNearRules != null && now - lastNearAt < 700) {
+                    if (store.strict && faces.isEmpty() && nearFrames >= 2 && lastNearRules != null && now - lastNearAt < 1500) {
                         // A face that was at the edge of "too close" slipped out of view (moved even closer,
                         // or the phone was tilted away from it): keep the eyes protected.
                         startBlock(LOST, lastNearRules, lastNearWho, now, r);
@@ -377,7 +378,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     }
 
     // ------------------------------------------------------------------ dark room reminder
-    private double lastMean = 128, lastSd = 50;
+    private double lastMean = 128, lastSd = 50, lastGrad = 99;
     private long darkSince, lastDarkTip, lastViewerAt;
     private Rules lastViewerRules;
     private View darkBanner;
@@ -456,13 +457,12 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         long now = SystemClock.elapsedRealtime();
         if (lastMean >= 45) brightAt = now;
         if (!blank) return false;
-        if (hasProx && proxNear) return true;                 // finger or hand pressed over the top of the phone
-        // Lens taped over: the picture is truly black (not a plain wall, ceiling or car roof) while the
-        // room is bright.
-        boolean black = lastMean < 16 && lastSd < 3.5;
-        if (hasLight && lux >= 0) return black && lux >= 40;
+        if (hasProx && proxNear) return true;                 // finger, hand or object right on top of the phone
+        // Hand, cloth, toy, tape...: the camera sees a plain or blurred close-up while the room is lit.
+        // (Only in the apps you chose, and only when no face is in view.)
+        if (hasLight && lux >= 0) return lux >= 15;
         if (hasProx) return false;                            // no light sensor: trust the proximity sensor only
-        return black && (state == COVERED || now - brightAt < 1500);   // no sensors: only a sudden switch to black
+        return state == COVERED || now - brightAt < 1500;     // no sensors: only a sudden switch to a blank picture
     }
 
     /** True when the picture is nearly uniform: finger, tape or sticker on the lens, a dark room, or camera off. */
@@ -479,9 +479,19 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 n++;
             }
         double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+        // fine detail: an object pressed near the lens is smooth and out of focus
+        double gs = 0;
+        int gn = 0;
+        for (int j = h / 4; j < h * 3 / 4; j += 6)
+            for (int i = w / 4; i < w * 3 / 4 - 3; i += 6) {
+                int a = f.rgb(i, j), b = f.rgb(i + 3, j);
+                gs += Math.abs(((a >> 8) & 255) - ((b >> 8) & 255));
+                gn++;
+            }
+        lastGrad = gn == 0 ? 99 : gs / gn;
         lastMean = mean;
         lastSd = sd;
-        return (sd < 6 && mean < 70) || sd < 2.5;
+        return (sd < 6 && mean < 70) || sd < 2.5 || (sd < 14 && mean < 95 && lastGrad < 3.0);
     }
 
     private void startBlock(int reason, Rules rules, String who, long now, ProximityJudge.Result r) {

@@ -42,7 +42,10 @@ public final class ProximityJudge {
         float cx, cy, w;
         boolean resolved;
         Person person;
-        long lastCheck, lastSeen;
+        long lastCheck, lastSeen, strongAt;
+        // identity votes: the same answer twice in a row (once if very clear) before trusting it
+        Person votePerson;
+        int votes;
     }
 
     private final List<Track> tracks = new ArrayList<>();
@@ -88,15 +91,25 @@ public final class ProximityJudge {
             for (int i = 0; i < faces.size(); i++) {
                 Track t = tf[i];
                 Face f = faces.get(i);
-                if (!f.trusted || (t.resolved && now - t.lastCheck < RECHECK_MS)) continue;
+                if (!f.trusted || now - t.lastCheck < (t.resolved ? RECHECK_MS : 450)) continue;
                 float d = Distance.feet(f, focalPx, null);
                 if ((anyBreaks || d < maxLimit * 2.5f) && d < pd) { pd = d; pick = i; }
             }
             if (pick >= 0) {
                 Track t = tf[pick];
-                t.person = st.match(eng.embed(img, faces.get(pick)));
-                t.resolved = true;
+                Face f = faces.get(pick);
+                float[] code = eng.embed(img, f);
                 t.lastCheck = now;
+                // Only a clear, sharp, not-too-small, not-sideways view may decide who it is.
+                boolean good = eng.embedder.lastSharpness >= 0.05f && f.width() >= 48
+                        && f.noseBalance() > 0.22f && f.noseBalance() < 0.78f;
+                Store.Match m = good ? st.match(code) : null;
+                if (m != null && m.sure) {
+                    if (t.votePerson == m.person && t.votes > 0) t.votes++; else { t.votePerson = m.person; t.votes = 1; }
+                    int needed = m.person != null && m.score >= 0.70f ? 1 : 2;
+                    if (t.votes >= needed) { t.person = m.person; t.resolved = true; }
+                    else if (t.resolved && t.person != m.person) t.resolved = false;   // answers disagree: be strict
+                }
             }
         }
 
@@ -138,8 +151,11 @@ public final class ProximityJudge {
                 s.label = "Checking who…";
             }
             if (st.requireFacing && !s.facing) s.ignored = true;
-            // Faces only: a weak detection that doesn't have a face's shape (pattern, toy, poster) is ignored.
-            if (!f.trusted && f.score < 0.75f) { s.ignored = true; s.label = "Not a face"; }
+            // Faces only. A weak detection counts only where a clear face was seen a moment ago (a face
+            // partly covered by a hand); on its own it is a pattern, toy or poster and is ignored.
+            boolean strong = f.score >= 0.6f && (f.trusted || f.score >= 0.75f);
+            if (strong) t.strongAt = now;
+            else if (now - t.strongAt > 1500) { s.ignored = true; s.label = "Not a face"; }
             s.tooClose = !s.ignored && worst < 1f;
             if (!s.ignored && worst < r.worstRatio) { r.worstRatio = worst; r.worst = s; }
             r.tooClose |= s.tooClose;

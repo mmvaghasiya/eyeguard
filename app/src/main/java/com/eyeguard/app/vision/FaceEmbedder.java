@@ -46,10 +46,39 @@ public final class FaceEmbedder {
                 }
             }
         }
+        lastSharpness = sharpness(in);
         model.run();
         float[] out = model.output(0).clone();
+        // Second look at the mirror image; averaging both is more reliable (standard "flip test").
+        for (int y = 0; y < SIZE; y++)
+            for (int x = 0; x < SIZE / 2; x++) {
+                int ia = (y * SIZE + x) * 3, ib = (y * SIZE + SIZE - 1 - x) * 3;
+                for (int k = 0; k < 3; k++) { float t = in[ia + k]; in[ia + k] = in[ib + k]; in[ib + k] = t; }
+            }
+        model.run();
+        float[] out2 = model.output(0);
+        normalize(out);
+        float[] o2 = out2.clone();
+        normalize(o2);
+        for (int i = 0; i < out.length; i++) out[i] += o2[i];
         normalize(out);
         return out;
+    }
+
+    /** Detail in the middle of the last face crop (eyes, nose, mouth); low = blurry or smeared. */
+    public volatile float lastSharpness;
+
+    private static float sharpness(float[] in) {
+        double s = 0;
+        int n = 0;
+        for (int y = 30; y < 100; y += 2)
+            for (int x = 24; x < 88; x += 2) {
+                int o = (y * SIZE + x) * 3;
+                float g = in[o + 1];
+                s += Math.abs(g - in[o + 4]) + Math.abs(g - in[o + SIZE * 3 + 1]);
+                n++;
+            }
+        return (float) (s / n);
     }
 
     public static void normalize(float[] v) {
