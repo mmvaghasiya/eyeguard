@@ -81,11 +81,18 @@ public final class Updater {
                 } else {
                     File apk = new File(c.getCacheDir(), "update.apk");
                     try (OutputStream out = new FileOutputStream(apk)) { out.write(get(BASE + "EyeGuard.apk")); }
-                    install(c, apk);
+                    try {
+                        install(c, apk, true);
+                    } catch (SecurityException se) {
+                        // Some phones refuse a silent update: fall back to the normal "Update" prompt.
+                        install(c, apk, false);
+                    }
                     msg = L.f("Installing version %s…", v.optString("versionName"));
                 }
             } catch (Exception e) {
-                msg = L.t("Could not check for updates.") + " (" + (e.getMessage() != null && e.getMessage().startsWith("HTTP") ? e.getMessage() : e.getClass().getSimpleName()) + ")";
+                String why = e.getMessage() == null ? "" : e.getMessage();
+                if (why.length() > 90) why = why.substring(0, 90) + "…";
+                msg = L.t("Could not check for updates.") + " (" + e.getClass().getSimpleName() + (why.isEmpty() ? "" : ": " + why) + ")";
             }
             lastMessage = msg;
             busy = false;
@@ -114,11 +121,11 @@ public final class Updater {
         }
     }
 
-    private static void install(Context c, File apk) throws Exception {
+    private static void install(Context c, File apk, boolean silent) throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName(c.getPackageName());
-        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        if (silent && Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = pi.createSession(p);
         try (PackageInstaller.Session s = pi.openSession(id)) {
             try (OutputStream out = s.openWrite("base.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
@@ -128,8 +135,14 @@ public final class Updater {
                 s.fsync(out);
             }
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-            PendingIntent cb = PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags);
-            s.commit(cb.getIntentSender());
+            Intent i = new Intent(c, Result.class).setPackage(c.getPackageName());
+            PendingIntent cb = PendingIntent.getBroadcast(c, id, i, flags);
+            try {
+                s.commit(cb.getIntentSender());
+            } catch (SecurityException se) {
+                s.abandon();
+                throw se;
+            }
         }
     }
 
