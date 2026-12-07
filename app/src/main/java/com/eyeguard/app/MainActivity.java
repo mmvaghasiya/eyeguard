@@ -95,13 +95,8 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        if (st.onlyChosenApps && !Perms.ok(this, Perms.USAGE)) {
-            LinearLayout w = Ui.card(this, body);
-            w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
-            Ui.row(this, w, Ui.icon(this, "📱", Color.WHITE, 44), "Protection is waiting",
-                    "Allow 'Usage access' so Eye Safe Kids knows when one of your chosen apps is open. Tap to turn it on.", null,
-                    v -> Perms.request(this, Perms.USAGE));
-        } else if (!Perms.allEssential(this)) {
+        checklist(body);
+        if (!Perms.allEssential(this)) {
             LinearLayout w = Ui.card(this, body);
             w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
             Ui.row(this, w, Ui.icon(this, "⚠️", Color.WHITE, 44), "Finish setup",
@@ -150,6 +145,40 @@ public final class MainActivity extends Activity {
         Ui.space(this, body, 10);
         Ui.note(this, body, L.f("Version %s", Updater.installedName(this)) + (Updater.enabled(this) ? " · " + L.t("updates install automatically") : "")).setGravity(Gravity.CENTER);
         refreshLater();
+    }
+
+    /** Protection setup at a glance; anything that still needs the parent is orange with a ⚠. */
+    private void checklist(LinearLayout body) {
+        boolean usage = !st.onlyChosenApps || Perms.ok(this, Perms.USAGE);
+        boolean apps = !st.onlyChosenApps || !st.apps.isEmpty();
+        boolean kids = !st.people.isEmpty() || st.everyone.enabled;
+        Ui.section(this, body, usage && apps && kids ? "Protection setup" : "Finish protection setup");
+        LinearLayout c = Ui.card(this, body);
+        if (!(usage && apps && kids)) c.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
+        Ui.row(this, c, Ui.icon(this, usage ? "✅" : "⚠️", Color.WHITE, 40), "Know which app is open",
+                usage ? (st.onlyChosenApps ? "Allowed" : "Not needed: protecting in every app")
+                        : "Required · tap and switch on 'Permit usage access' for Eye Safe Kids. Until then protection waits.",
+                null, v -> { if (!usage) Perms.request(this, Perms.USAGE); });
+        Ui.divider(this, c);
+        Ui.row(this, c, Ui.icon(this, apps ? "📱" : "⚠️", Color.WHITE, 40), "Apps to protect",
+                st.onlyChosenApps ? (apps ? L.f("%d apps · camera is off in every other app", st.apps.size()) : L.t("Required · choose at least one app"))
+                        : L.t("Every app (uses more battery)"),
+                null, v -> startActivity(new Intent(this, AppsActivity.class)));
+        Ui.divider(this, c);
+        Ui.row(this, c, Ui.icon(this, "⏱️", Color.WHITE, 40), "How often to check",
+                st.checkEverySec <= 0 ? L.t("Always · safest, uses the most battery")
+                        : L.f("Every %s · watches non-stop when a face is near the limit", GuardService.spotLabel(st.checkEverySec)),
+                null, v -> open(SettingsActivity.class));
+        Ui.divider(this, c);
+        Ui.row(this, c, Ui.icon(this, kids ? "🧒" : "⚠️", Color.WHITE, 40), "Who is protected",
+                kids ? L.f("%d children", st.people.size()) + (st.everyone.enabled ? " · " + L.t("everyone else too") : "")
+                        : L.t("Required · add a child or turn on 'Everyone else'"),
+                null, v -> {
+                    if (!st.people.isEmpty()) return;
+                    Person p = st.newPerson();
+                    st.save();
+                    startActivity(new Intent(this, PersonActivity.class).putExtra("id", p.id).putExtra("new", true));
+                });
     }
 
     private void hero(LinearLayout body) {

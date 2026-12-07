@@ -24,7 +24,7 @@ import java.util.List;
  * only asked for when they apply to this edition of the app. Granted steps move on by themselves.
  */
 public final class SetupActivity extends Activity {
-    private static final int LANGUAGE = -3, WELCOME = -2, CONSENT = -1, PIN = 100, CHILD = 101, DONE = 102;
+    private static final int LANGUAGE = -3, WELCOME = -2, CONSENT = -1, PIN = 100, CHILD = 101, DONE = 102, APPS = 103, OFTEN = 104;
     private Store st;
     private final List<Integer> steps = new ArrayList<>();
     private int pos;
@@ -40,6 +40,8 @@ public final class SetupActivity extends Activity {
         steps.add(Perms.CAMERA);
         steps.add(Perms.OVERLAY);
         steps.add(Perms.USAGE);
+        steps.add(APPS);
+        steps.add(OFTEN);
         if (Build.VERSION.SDK_INT >= 33) steps.add(Perms.NOTIFY);
         if (Perms.available(this, Perms.TAMPER)) steps.add(Perms.TAMPER);
         steps.add(Perms.BATTERY);
@@ -137,6 +139,33 @@ public final class SetupActivity extends Activity {
             return;
         }
         if (isPerm(s)) { permPage(body, s); return; }
+        if (s == APPS) {
+            page(body, "📱", Ui.PRIMARY_SOFT, "Which apps should be protected?",
+                    L.f("%d popular apps (YouTube, Netflix, Instagram, games…) are already chosen. The camera works only while one of them is open, "
+                            + "and stays off in Maps, the phone's camera and everything else. You can change this anytime.", st.apps.size()));
+            Ui.button(this, body, "Review apps", false, v -> startActivity(new Intent(this, AppsActivity.class)));
+            Ui.button(this, body, "Continue", true, v -> {
+                if (st.onlyChosenApps && st.apps.isEmpty()) { Toast.makeText(this, L.t("Choose at least one app"), Toast.LENGTH_SHORT).show(); return; }
+                next();
+            });
+            return;
+        }
+        if (s == OFTEN) {
+            page(body, "⏱️", Ui.BLUE_SOFT, "How often to check",
+                    "Recommended: every 15 seconds. The camera turns on for a moment at slightly random times, so it uses little battery. "
+                            + "As soon as a face is near the safe limit it watches non-stop until the child moves back.");
+            LinearLayout c = Ui.card(this, body);
+            final int[] secs = {0, 15, 30, 60};
+            String[] labels = {"Always (safest, most battery)", "Every 15 s (recommended)", "Every 30 s", "Every 1 min"};
+            for (int i = 0; i < secs.length; i++) {
+                final int v = secs[i];
+                if (i > 0) Ui.divider(this, c);
+                TextView mark = Ui.text(this, null, st.checkEverySec == v ? "✓" : "", 20, Ui.PRIMARY, true);
+                Ui.row(this, c, null, labels[i], null, mark, x -> { st.checkEverySec = v; st.save(); build(); });
+            }
+            Ui.button(this, body, "Continue", true, v -> next());
+            return;
+        }
         if (s == PIN) {
             page(body, "🔐", Ui.PURPLE_SOFT, "Set a parent PIN",
                     "With a PIN, children can't change settings or switch Eye Safe Kids off. Choose 4–8 digits and keep it to yourself.");

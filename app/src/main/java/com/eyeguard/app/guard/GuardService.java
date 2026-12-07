@@ -77,7 +77,10 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private int state = NONE;
     private Rules blockRules;
     private String blockWho;
-    private long blockStart, lastCloseAt, lastNearAt, lastFaceAt, coveredSince, breakEnd, lastFrameAt;
+    private long blockStart, lastCloseAt, lastNearAt, lastFaceAt, coveredSince, breakEnd, cameraStartedAt;
+    private volatile long lastFrameAt;
+    private volatile int session;
+    private volatile boolean resetJudge;
     private int closeStreak, safeStreak, nearFrames;
     private boolean lockedThisBlock;
     private Rules lastNearRules;
@@ -178,7 +181,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         @Override public void onReceive(Context c, Intent i) {
             screenOn = !Intent.ACTION_SCREEN_OFF.equals(i.getAction());
             main.removeCallbacks(poll);
-            if (screenOn) main.post(poll); else updateCamera();
+            // Lock, screen off and unlock always start fresh: no warning left on screen, camera restarted.
+            resetAll();
+            if (screenOn) main.post(poll);
         }
     };
 
@@ -197,10 +202,41 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            updateCamera();
+            try {
+                watchdog();
+                updateCamera();
+            } catch (Throwable t) {
+                resetAll();   // never leave the phone stuck behind a warning
+            }
             if (screenOn) main.postDelayed(this, 1000);
         }
     };
+
+    /** Stops everything and clears any warning; the next poll starts again cleanly if it should. */
+    private void resetAll() {
+        session++;
+        if (camera != null && camera.isRunning()) camera.stop();
+        if (state != NONE) endBlock(SystemClock.elapsedRealtime());
+        state = NONE;
+        hideOverlay();
+        resetJudge = true;
+        closeStreak = safeStreak = nearFrames = 0;
+        lastNearRules = null;
+        coveredSince = 0;
+        appWasOk = false;
+        if (fg != null) fg.reset();
+    }
+
+    /**
+     * A warning may only stay on screen while the camera is really checking. If pictures stop
+     * arriving (camera busy, frozen, stopped), the warning is removed and the camera restarted.
+     */
+    private void watchdog() {
+        long now = SystemClock.elapsedRealtime();
+        boolean stale = now - lastFrameAt > 5000;
+        if ((overlay != null || state != NONE) && (stale || camera == null || !camera.isRunning())) resetAll();
+        else if (camera != null && camera.isRunning() && now - cameraStartedAt > 8000 && stale) resetAll();
+    }
 
     private boolean usageMissing;
 
@@ -238,7 +274,10 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
         if (screenOn && !paused && !licensed) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
         if (want && !camera.isRunning()) {
-            judge.reset();
+            session++;
+            cameraStartedAt = now;
+            lastFrameAt = now;
+            resetJudge = true;
             safeFramesThisCheck = 0;
             camera.intervalMs = INTERVALS[store.speed][0];
             camera.start();
@@ -246,12 +285,15 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             setStatus(!store.anythingProtected() ? "Nobody is switched on: add a child or turn on 'Everyone else'"
                     : store.onlyChosenApps ? com.eyeguard.app.L.f("Protecting eyes in %s", appName(fgPkg)) : "Protecting eyes");
         } else if (!want && camera.isRunning()) {
+            session++;
             camera.stop();
             endBlock(now);
             store.stats.flush();
             if (app && spot) nextCheckAt = now + nextGap();
         }
         if (!want) {
+            if (state != NONE) endBlock(now);
+            hideOverlay();
             if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
             else if (!screenOn) setStatus("Sleeping (screen off)");
             else if (licensed && usageMissing) setStatus("Waiting · allow 'Usage access' in Eye Safe Kids to start");
@@ -278,6 +320,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     @Override
     public void onFrame(YuvSource frame, FrontCamera cam) {
+        final int mySession = session;
+        if (resetJudge) { resetJudge = false; judge.reset(); }
         failures = 0;
         long now = SystemClock.elapsedRealtime();
         long dt = lastFrameAt == 0 ? 0 : Math.min(1500, now - lastFrameAt);
@@ -291,6 +335,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
         if (!faces.isEmpty()) lastFaceAt = now;
         ProximityJudge.Result r = judge.judge(faces, frame, cam.focalPx, store, engine, now);
+        // The camera may have been stopped (home pressed, screen off) while this picture was being
+        // checked: then its result is out of date and must not start or keep a warning.
+        if (mySession != session || !cam.isRunning()) return;
         if (r.worst != null && r.worstRatio < 1.25f) nearFrames++; else if (!faces.isEmpty()) nearFrames = 0;
         if (r.worst != null && r.worstRatio < 1.25f) { lastNearAt = now; lastNearRules = r.worst.rules; lastNearWho = r.worst.who; }
         if (r.worst != null && r.worstRatio < 1.35f) stayOnUntil = now + STAY_ON_MS;   // near the limit: keep watching
@@ -573,7 +620,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     // ------------------------------------------------------------------ overlay
 
     private void showOverlay(int reason, boolean pauseMedia, ProximityJudge.Result r) {
-        if (state == NONE) return;
+        if (state == NONE || camera == null || !camera.isRunning()
+                || SystemClock.elapsedRealtime() - lastFrameAt > 4000) { state = NONE; return; }
         if (overlay == null) {
             if (!Settings.canDrawOverlays(this)) {
                 setStatus("Can't darken the screen: allow 'Display over other apps'");

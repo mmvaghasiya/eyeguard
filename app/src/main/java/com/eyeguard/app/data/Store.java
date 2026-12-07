@@ -38,7 +38,9 @@ public final class Store {
     public boolean onlyChosenApps = true;
     public final java.util.Set<String> apps = new java.util.LinkedHashSet<>();
     /** 0 = check all the time; otherwise seconds between short camera checks (saves battery). */
-    public int checkEverySec = 0;
+    public int checkEverySec = DEFAULT_CHECK_SEC;
+    /** Best balance: battery stays low, and a face near the limit switches to non-stop checking. */
+    public static final int DEFAULT_CHECK_SEC = 15;
     /** Popular video, social and game apps, ticked by default when installed. */
     public static final String[] POPULAR_APPS = {
             "com.google.android.youtube", "com.google.android.apps.youtube.kids", "com.netflix.mediaclient",
@@ -86,7 +88,7 @@ public final class Store {
         strict = sp.getBoolean("strict", true);
         requireFacing = sp.getBoolean("requireFacing2", false);
         onlyChosenApps = sp.getBoolean("onlyChosenApps", true);
-        checkEverySec = sp.getInt("checkEverySec", 0);
+        checkEverySec = sp.getInt("checkEvery2", DEFAULT_CHECK_SEC);
         apps.clear();
         if (sp.contains("apps")) {
             try {
@@ -145,7 +147,7 @@ public final class Store {
                     .putBoolean("strict", strict)
                     .putBoolean("requireFacing2", requireFacing)
                     .putBoolean("onlyChosenApps", onlyChosenApps)
-                    .putInt("checkEverySec", checkEverySec)
+                    .putInt("checkEvery2", checkEverySec)
                     .putString("apps", new JSONArray(apps).toString())
                     .putBoolean("wantRunning", wantRunning)
                     .putBoolean("setupDone", setupDone)
@@ -219,7 +221,7 @@ public final class Store {
         strict = true;
         requireFacing = false;
         onlyChosenApps = true;
-        checkEverySec = 0;
+        checkEverySec = DEFAULT_CHECK_SEC;
         apps.clear();
         java.util.Collections.addAll(apps, POPULAR_APPS);
         pinHash = "";
