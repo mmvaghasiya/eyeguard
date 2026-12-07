@@ -17,6 +17,12 @@ public final class HelpActivity extends Activity {
                     "• Green card: shows if protection is on. 'Turn on' starts it.\n• Premium: your trial or plan.\n• Today: how often each child was too close and their screen time.\n• Children: tap a child to change their rules.\n• Everyone else: rules for faces that are not one of your children.\n• Test distance live: see what the camera sees, with names and distances.\n• ⚙ Settings: speed, sensitivity, PIN, language and more.\n• 🔒 Lock parent controls: hand the phone back to your child."},
             {"🧒", "Adding a child",
                     "1. Tap '+ Add a child' and type their name.\n2. Set their safe distance (1–1.5 ft is good for phones).\n3. Scan their face: only them in front of the camera, good light, slowly turn the head a little.\n4. Calibrate distance: hold the phone exactly 1 ft (30 cm) from their eyes with a tape measure and tap Measure.\n\nTip: scan again with and without glasses, in day and evening light."},
+            {"🔒", "App Lock",
+                    "Home → App Lock. Turn it on and choose apps to lock (one tap adds all banking & payment, shopping & food delivery, or dating apps). "
+                            + "A locked app goes dark the moment it opens, for everyone, until the parent PIN is typed. With 'Parent's face or PIN', a parent "
+                            + "added with the 'This is a parent' switch can open it just by looking at the camera. An unlocked app stays open until the phone "
+                            + "is locked or the app has been left for over 3 minutes. The Report lists every try: app, time, who and what happened. "
+                            + "App Lock is separate from eye protection; both can be on together."},
             {"📱", "Apps to protect and battery",
                     "Settings → When to protect. Choose the apps (YouTube, Netflix, Instagram, games…) in which Eye Safe Kids should watch the distance; "
                             + "in every other app, such as Maps, the camera stays off. 'How often to check': Always watches all the time; "

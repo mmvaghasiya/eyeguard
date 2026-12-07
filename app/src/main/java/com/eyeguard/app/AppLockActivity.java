@@ -1,0 +1,144 @@
+package com.eyeguard.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.format.DateFormat;
+import android.widget.LinearLayout;
+
+import com.eyeguard.app.data.LockLog;
+import com.eyeguard.app.data.Person;
+import com.eyeguard.app.data.Store;
+
+import java.util.Date;
+import java.util.List;
+
+/** App Lock: lock private apps (banking, shopping, dating…) for everyone except a parent. */
+public final class AppLockActivity extends Activity {
+    private Store st;
+    private boolean showAll;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        st = Store.get(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!st.parentActive()) { finish(); return; }
+        build();
+    }
+
+    private int parentsWithFace() {
+        int n = 0;
+        for (Person p : st.people) if (p.parent && !p.faces.isEmpty()) n++;
+        return n;
+    }
+
+    private void build() {
+        LinearLayout body = Ui.screen(this, "App Lock",
+                "Keep children out of banking, shopping, food delivery, dating or any other app. Only a parent can open them.", true);
+
+        // ---- needed first
+        if (!st.hasPin() || !Perms.ok(this, Perms.USAGE)) {
+            LinearLayout w = Ui.card(this, body);
+            w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
+            Ui.title(this, w, "Before you start");
+            if (!st.hasPin())
+                Ui.row(this, w, Ui.icon(this, "🔢", android.graphics.Color.WHITE, 40), "Set a parent PIN",
+                        "Required · the PIN opens locked apps", null, v -> setPin());
+            if (!Perms.ok(this, Perms.USAGE))
+                Ui.row(this, w, Ui.icon(this, "📱", android.graphics.Color.WHITE, 40), "Allow 'Usage access'",
+                        "Required · so Eye Safe Kids knows when a locked app opens", null, v -> Perms.request(this, Perms.USAGE));
+        }
+
+        // ---- on / off
+        Ui.space(this, body, 6);
+        LinearLayout on = Ui.card(this, body);
+        Ui.switchRow(this, on, st.appLockOn ? "🔒" : "🔓", Ui.PRIMARY_SOFT, "App Lock",
+                st.appLockOn ? L.f("On · %d apps locked", st.lockedApps.size()) : L.t("Off · eye protection works as usual"),
+                st.appLockOn, (s, v) -> {
+                    if (v && !st.hasPin()) { s.setChecked(false); setPin(); return; }
+                    st.appLockOn = v;
+                    st.save();
+                    if (v && st.lockedApps.isEmpty()) startActivity(new Intent(this, AppsActivity.class).putExtra("lock", true));
+                    build();
+                });
+
+        // ---- which apps
+        Ui.section(this, body, "Locked apps");
+        LinearLayout la = Ui.card(this, body);
+        Ui.row(this, la, Ui.icon(this, "📋", Ui.BLUE_SOFT, 44), "Choose apps to lock",
+                st.lockedApps.isEmpty() ? L.t("None yet · banking, shopping, dating… in one tap") : L.f("%d apps locked", st.lockedApps.size()), null,
+                v -> startActivity(new Intent(this, AppsActivity.class).putExtra("lock", true)));
+
+        // ---- who can open
+        Ui.section(this, body, "Who can open a locked app");
+        LinearLayout who = Ui.card(this, body);
+        String[] opts = {"Parent PIN", "Parent's face or PIN"};
+        Ui.choices(this, who, opts, st.lockParentFace ? 1 : 0, i -> { st.lockParentFace = i == 1; st.save(); build(); });
+        Ui.note(this, who, st.lockParentFace
+                ? L.t("When a locked app opens, the camera looks for a parent's face for a moment. Anyone else sees the lock screen and needs the PIN.")
+                : L.t("Everyone sees the lock screen. Type the parent PIN to open the app."));
+        if (st.lockParentFace) {
+            int n = parentsWithFace();
+            Ui.divider(this, who);
+            Ui.row(this, who, Ui.icon(this, n > 0 ? "✅" : "⚠️", Ui.WARN_SOFT, 40),
+                    n > 0 ? L.f("%d parents can open by face", n) : L.t("Add a parent's face"),
+                    n > 0 ? L.t("Add another parent") : L.t("Required for opening by face"), null, v -> addParent());
+        }
+        Ui.note(this, body, "An unlocked app stays open until the phone is locked, or until it has been left for more than 3 minutes "
+                + "(a quick switch to messages for an OTP does not ask again).");
+
+        // ---- report
+        Ui.section(this, body, "Report");
+        LinearLayout rep = Ui.card(this, body);
+        List<LockLog.Entry> log = LockLog.all(this);
+        if (log.isEmpty()) {
+            Ui.note(this, rep, "Nothing yet. Every time someone opens a locked app it is listed here: which app, when, who and what happened.");
+        } else {
+            int shown = 0;
+            for (LockLog.Entry e : log) {
+                if (!showAll && shown >= 15) break;
+                if (shown > 0) Ui.divider(this, rep);
+                shown++;
+                String icon = LockLog.BLOCKED.equals(e.result) ? "⛔" : LockLog.WRONG_PIN.equals(e.result) ? "❗" : "✅";
+                String what = LockLog.BLOCKED.equals(e.result) ? L.t("Tried to open · blocked")
+                        : LockLog.WRONG_PIN.equals(e.result) ? L.t("Wrong PIN entered")
+                        : LockLog.PIN.equals(e.result) ? L.t("Opened with parent PIN") : L.t("Opened by parent's face");
+                String when = DateFormat.getMediumDateFormat(this).format(new Date(e.time)) + " · " + DateFormat.getTimeFormat(this).format(new Date(e.time));
+                String who2 = e.who == null || e.who.isEmpty() ? "" : " · " + e.who;
+                Ui.row(this, rep, Ui.icon(this, icon, Ui.BG, 40), e.app, what + who2 + "\n" + when, null, null);
+            }
+            Ui.divider(this, rep);
+            LinearLayout btns = new LinearLayout(this);
+            rep.addView(btns);
+            if (!showAll && log.size() > 15) Ui.button(this, btns, L.f("Show all (%d)", log.size()), false, v -> { showAll = true; build(); });
+            Ui.button(this, btns, "Clear report", false, v -> new AlertDialog.Builder(this).setMessage(L.t("Clear the App Lock report?"))
+                    .setPositiveButton(L.t("Clear"), (d, w) -> { LockLog.clear(this); build(); })
+                    .setNegativeButton(L.t("Cancel"), null).show());
+        }
+    }
+
+    private void addParent() {
+        Person p = st.newPerson();
+        p.name = L.t("Parent");
+        p.parent = true;
+        p.rules.enabled = false;
+        st.save();
+        startActivity(new Intent(this, PersonActivity.class).putExtra("id", p.id).putExtra("new", true));
+    }
+
+    private void setPin() {
+        Ui.askText(this, L.t("Choose a parent PIN (4–8 digits)"), "", true, a -> {
+            if (a.length() < 4) return;
+            Ui.askText(this, L.t("Type the PIN again"), "", true, b -> {
+                if (a.equals(b)) { st.setPin(a); Store.parentUnlocked(10 * 60 * 1000L); build(); }
+                else android.widget.Toast.makeText(this, L.t("The PINs don't match"), android.widget.Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
+}

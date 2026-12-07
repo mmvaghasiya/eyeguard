@@ -62,6 +62,12 @@ public final class SettingsActivity extends Activity {
         Ui.row(this, wp, Ui.icon(this, "📱", Ui.PRIMARY_SOFT, 44), "Apps to protect",
                 st.onlyChosenApps ? L.f("Only while one of %d chosen apps is open", st.apps.size()) : L.t("In every app"), null,
                 v -> startActivity(new Intent(this, AppsActivity.class)));
+        Ui.section(this, body, "App Lock");
+        LinearLayout alk = Ui.card(this, body);
+        Ui.row(this, alk, Ui.icon(this, st.appLockOn ? "🔒" : "🔓", Ui.PURPLE_SOFT, 44), "App Lock",
+                st.appLockOn ? L.f("On · %d apps locked", st.lockedApps.size()) : L.t("Off · lock private apps for everyone except parents"), null,
+                v -> startActivity(new Intent(this, AppLockActivity.class)));
+
         Ui.section(this, body, "Parent PIN");
         LinearLayout pin = Ui.card(this, body);
         Ui.row(this, pin, Ui.icon(this, "🔐", Ui.PURPLE_SOFT, 44), st.hasPin() ? "Change PIN" : "Set a PIN",

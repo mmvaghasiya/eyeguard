@@ -97,6 +97,7 @@ public final class MainActivity extends Activity {
         }
 
         checklist(body);
+        appLockCard(body);
         if (!Perms.allEssential(this)) {
             LinearLayout w = Ui.card(this, body);
             w.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
@@ -152,7 +153,9 @@ public final class MainActivity extends Activity {
     private void checklist(LinearLayout body) {
         boolean usage = !st.onlyChosenApps || Perms.ok(this, Perms.USAGE);
         boolean apps = !st.onlyChosenApps || !st.apps.isEmpty();
-        boolean kids = !st.people.isEmpty() || st.everyone.enabled;
+        int children = 0;
+        for (com.eyeguard.app.data.Person pp : st.people) if (!pp.parent) children++;
+        boolean kids = children > 0 || st.everyone.enabled;
         Ui.section(this, body, usage && apps && kids ? "Protection setup" : "Finish protection setup");
         LinearLayout c = Ui.card(this, body);
         if (!(usage && apps && kids)) c.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
@@ -185,7 +188,7 @@ public final class MainActivity extends Activity {
                 null, v -> open(SettingsActivity.class));
         Ui.divider(this, c);
         Ui.row(this, c, Ui.icon(this, kids ? "🧒" : "⚠️", Color.WHITE, 40), "Who is protected",
-                kids ? L.f("%d children", st.people.size()) + (st.everyone.enabled ? " · " + L.t("everyone else too") : "")
+                kids ? L.f("%d children", children) + (st.everyone.enabled ? " · " + L.t("everyone else too") : "")
                         : L.t("Required · add a child or turn on 'Everyone else'"),
                 null, v -> {
                     if (!st.people.isEmpty()) return;
@@ -193,6 +196,16 @@ public final class MainActivity extends Activity {
                     st.save();
                     startActivity(new Intent(this, PersonActivity.class).putExtra("id", p.id).putExtra("new", true));
                 });
+    }
+
+    /** App Lock: an optional extra, one tap away from the home screen. */
+    private void appLockCard(LinearLayout body) {
+        LinearLayout c = Ui.card(this, body);
+        int blocked = com.eyeguard.app.data.LockLog.countToday(this);
+        Ui.row(this, c, Ui.icon(this, st.appLockOn ? "🔒" : "🔓", Ui.PURPLE_SOFT, 44), "App Lock",
+                st.appLockOn ? L.f("On · %d apps locked", st.lockedApps.size()) + (blocked > 0 ? " · " + L.f("%d tries blocked today", blocked) : "")
+                        : L.t("Off · lock banking, shopping or dating apps for children"),
+                null, v -> open(AppLockActivity.class));
     }
 
     private void hero(LinearLayout body) {

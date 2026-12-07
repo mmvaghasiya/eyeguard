@@ -153,6 +153,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         screenOn = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
         startCoverSensors();
         fg = new ForegroundApp(this);
+        lock = new AppLock(this, store);
         updateCamera();
         main.post(poll);
     }
@@ -185,6 +186,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             main.removeCallbacks(poll);
             // Lock, screen off and unlock always start fresh: no warning left on screen, camera restarted.
             resetAll();
+            if (!screenOn && lock != null) lock.relockAll();   // locked phone: every locked app asks again
             if (screenOn) main.post(poll);
         }
     };
@@ -210,7 +212,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             } catch (Throwable t) {
                 resetAll();   // never leave the phone stuck behind a warning
             }
-            if (screenOn) main.postDelayed(this, 1000);
+            if (screenOn) main.postDelayed(this, store.appLockOn ? 350 : 1000);   // App Lock reacts at once
         }
     };
 
@@ -243,11 +245,15 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private boolean usageMissing;
 
     /** True only while one of the chosen apps is in front (or when the parent chose "every app"). */
+    private AppLock lock;
+    private volatile boolean lockUp;
+
     private boolean appOk() {
         usageMissing = false;
+        boolean allowed = ForegroundApp.allowed(this);
+        fgPkg = allowed && (store.onlyChosenApps || store.appLockOn) ? fg.get() : "";
         if (!store.onlyChosenApps) return true;
-        if (!ForegroundApp.allowed(this)) { usageMissing = true; return false; }   // can't tell: stay off
-        fgPkg = fg.get();
+        if (!allowed) { usageMissing = true; return false; }   // can't tell: stay off
         return !fgPkg.isEmpty() && store.apps.contains(fgPkg);
     }
 
@@ -268,11 +274,19 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         boolean licensed = com.eyeguard.app.data.License.allowed(this);
         boolean base = screenOn && !paused && licensed;
         boolean app = base && appOk();
+        // App Lock comes first: a locked app is covered at once, and eye checks pause meanwhile.
+        lockUp = screenOn && !paused && lock != null && lock.onForeground(fgPkg);
+        if (lockUp) {
+            if (state != NONE) endBlock(now);
+            hideOverlay();
+            app = false;
+        }
         if (app && !appWasOk) { checkUntil = now + CHECK_WINDOW_MS; nextCheckAt = 0; }   // chosen app just opened: check at once
         appWasOk = app;
         boolean spot = store.checkEverySec > 0;
         if (app && spot && checkUntil < now && nextCheckAt > 0 && now >= nextCheckAt) checkUntil = now + CHECK_WINDOW_MS;
-        boolean want = app && (!spot || now < checkUntil || now < stayOnUntil || state != NONE);
+        boolean want = (app && (!spot || now < checkUntil || now < stayOnUntil || state != NONE))
+                || (lockUp && lock.wantsCamera());
 
         if (screenOn && !paused && !licensed) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
         if (want && !camera.isRunning()) {
@@ -340,6 +354,12 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         // The camera may have been stopped (home pressed, screen off) while this picture was being
         // checked: then its result is out of date and must not start or keep a warning.
         if (mySession != session || !cam.isRunning()) return;
+        if (lockUp) {
+            // Lock screen up: only find out who is there (a parent may open it by face).
+            for (ProximityJudge.Seen sn : r.seen)
+                if (sn.recognised && sn.person != null) { final com.eyeguard.app.data.Person pp = sn.person; main.post(() -> lock.faceSeen(pp)); }
+            return;
+        }
         if (r.worst != null && r.worstRatio < 1.25f) nearFrames++; else if (!faces.isEmpty()) nearFrames = 0;
         if (r.worst != null && r.worstRatio < 1.25f) { lastNearAt = now; lastNearRules = r.worst.rules; lastNearWho = r.worst.who; }
         if (r.worst != null && r.worstRatio < 1.35f) stayOnUntil = now + STAY_ON_MS;   // near the limit: keep watching

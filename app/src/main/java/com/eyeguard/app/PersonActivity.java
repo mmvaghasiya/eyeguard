@@ -81,12 +81,23 @@ public final class PersonActivity extends Activity {
         body.addView(head);
         Ui.space(this, body, 18);
 
+        if (!everyone) {
+            LinearLayout pr = Ui.card(this, body);
+            Ui.switchRow(this, pr, "🔑", Ui.WARN_SOFT, "This is a parent",
+                    p.parent ? L.t("Can open locked apps by face (if allowed in App Lock)") : L.t("Off — a child or other family member"),
+                    p.parent, (s2, v) -> {
+                        p.parent = v;
+                        if (v && p.faces.isEmpty()) rules.enabled = false;   // parents usually don't need distance limits
+                        save(); build();
+                    });
+            Ui.space(this, body, 8);
+        }
         LinearLayout on = Ui.card(this, body);
         Ui.switchRow(this, on, rules.enabled ? "🛡️" : "⏸️", Ui.PRIMARY_SOFT,
                 everyone ? L.t("Protect everyone else") : L.f("Protect %s", p.name),
                 rules.enabled ? L.t("On") : L.f("Off — no limits for %s", everyone ? L.t("other faces") : p.name), rules.enabled,
                 (s, v) -> { rules.enabled = v; save(); build(); });
-        if (!rules.enabled) { footer(body); return; }
+        if (!rules.enabled) { faceSection(body); footer(body); return; }
 
         if (!everyone && getIntent().getBooleanExtra("new", false) && p.faces.isEmpty()) {
             LinearLayout tip = Ui.card(this, body);
@@ -164,6 +175,11 @@ public final class PersonActivity extends Activity {
         Ui.switchRow(this, br, "\uD83D\uDCA1", Ui.WARN_SOFT, "Dark-room reminder", "Ask to switch on a light when watching in the dark",
                 rules.darkRoom, (sw, v) -> { rules.darkRoom = v; save(); });
 
+        faceSection(body);
+        footer(body);
+    }
+
+    private void faceSection(LinearLayout body) {
         if (!everyone) {
             Ui.section(this, body, "Face");
             LinearLayout f = Ui.card(this, body);
@@ -184,7 +200,6 @@ public final class PersonActivity extends Activity {
                     p.calibrated() ? L.t("Tap to measure again") : L.f("Recommended: makes distance accurate for %s", p.name), null,
                     v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_CALIBRATE).putExtra("id", p.id)));
         }
-        footer(body);
     }
 
     private void footer(LinearLayout body) {

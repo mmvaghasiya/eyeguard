@@ -39,6 +39,11 @@ public final class Store {
     public final java.util.Set<String> apps = new java.util.LinkedHashSet<>();
     /** 0 = check all the time; otherwise seconds between short camera checks (saves battery). */
     public int checkEverySec = DEFAULT_CHECK_SEC;
+    // ---- App Lock (off until a parent turns it on)
+    public boolean appLockOn = false;
+    public final java.util.Set<String> lockedApps = new java.util.LinkedHashSet<>();
+    /** false = the parent PIN opens a locked app; true = a parent's face opens it too (PIN still works). */
+    public boolean lockParentFace = false;
     /** Best balance: battery stays low, and a face near the limit switches to non-stop checking. */
     public static final int DEFAULT_CHECK_SEC = 15;
     /** Popular video, social and game apps, ticked by default when installed. */
@@ -89,6 +94,13 @@ public final class Store {
         requireFacing = sp.getBoolean("requireFacing2", false);
         onlyChosenApps = sp.getBoolean("onlyChosenApps", true);
         checkEverySec = sp.getInt("checkEvery2", DEFAULT_CHECK_SEC);
+        appLockOn = sp.getBoolean("appLockOn", false);
+        lockParentFace = sp.getBoolean("lockParentFace", false);
+        lockedApps.clear();
+        try {
+            JSONArray la = new JSONArray(sp.getString("lockedApps", "[]"));
+            for (int i = 0; i < la.length(); i++) lockedApps.add(la.getString(i));
+        } catch (Exception ignored) {}
         apps.clear();
         if (sp.contains("apps")) {
             try {
@@ -115,6 +127,7 @@ public final class Store {
                 p.kEye = (float) o.optDouble("kEye", 0);
                 p.kFace = (float) o.optDouble("kFace", 0);
                 p.kMouth = (float) o.optDouble("kMouth", 0);
+                p.parent = o.optBoolean("parent", false);
                 JSONArray fs = o.optJSONArray("faces");
                 if (fs != null) for (int j = 0; j < fs.length(); j++) p.faces.add(decode(fs.getString(j)));
                 people.add(p);
@@ -134,6 +147,7 @@ public final class Store {
                 o.put("kEye", p.kEye);
                 o.put("kFace", p.kFace);
                 o.put("kMouth", p.kMouth);
+                o.put("parent", p.parent);
                 JSONArray fs = new JSONArray();
                 for (float[] f : p.faces) fs.put(encode(f));
                 o.put("faces", fs);
@@ -148,6 +162,9 @@ public final class Store {
                     .putBoolean("requireFacing2", requireFacing)
                     .putBoolean("onlyChosenApps", onlyChosenApps)
                     .putInt("checkEvery2", checkEverySec)
+                    .putBoolean("appLockOn", appLockOn)
+                    .putBoolean("lockParentFace", lockParentFace)
+                    .putString("lockedApps", new JSONArray(lockedApps).toString())
                     .putString("apps", new JSONArray(apps).toString())
                     .putBoolean("wantRunning", wantRunning)
                     .putBoolean("setupDone", setupDone)
@@ -222,6 +239,9 @@ public final class Store {
         requireFacing = false;
         onlyChosenApps = true;
         checkEverySec = DEFAULT_CHECK_SEC;
+        appLockOn = false;
+        lockParentFace = false;
+        lockedApps.clear();
         apps.clear();
         java.util.Collections.addAll(apps, POPULAR_APPS);
         pinHash = "";
