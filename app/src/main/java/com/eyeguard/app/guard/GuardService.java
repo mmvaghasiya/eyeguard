@@ -344,9 +344,25 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         lastFrameAt = now;
 
         boolean covered = store.strict && isCovered(frame);
+        if (!store.strict) isBlank(frame);   // keeps the brightness reading up to date
         checkDarkRoom(now);
+        final boolean dark = lastMean < 40;
 
         List<Face> faces = engine.scan(frame, scan);
+        // In a dark room the picture is dim and grainy, and shadows can look like a huge face right at
+        // the lens. Only clear, face-shaped detections count there, and a "face" filling most of the
+        // picture must be very sure. (Applies to warnings only; the camera keeps looking.)
+        if (!faces.isEmpty()) {
+            java.util.Iterator<Face> it = faces.iterator();
+            int fw = frame.width();
+            while (it.hasNext()) {
+                Face f = it.next();
+                boolean huge = f.width() > fw * 0.7f, big = f.width() > fw * 0.4f;
+                // measured: shadows in dark grainy pictures score up to ~0.56 as big "faces"; a real dim face ~0.7+
+                if ((dark && (f.score < 0.68f || !f.trusted || (big && f.score < 0.75f)))
+                        || (huge && (f.score < 0.9f || !f.trusted))) it.remove();
+            }
+        }
         if (!faces.isEmpty()) covered = false;   // a face is visible: judge the face instead
         if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
         if (!faces.isEmpty()) lastFaceAt = now;
@@ -408,7 +424,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 }
                 if (r.tooClose && blockRules != null && !blockRules.blocksScreen() && now - lastAlertAt > 2500) alert(blockRules);
                 if (faces.isEmpty() && covered && coveredSince > 0 && now - coveredSince > 1200) switchTo(COVERED);
-                else if (faces.isEmpty() && now - lastFaceAt > 2500 && now - lastCloseAt > 2500) endBlock(now); // phone put down
+                else if (faces.isEmpty() && now - lastFaceAt > 1500 && now - lastCloseAt > 1500) endBlock(now); // no face any more: screen back
                 else maybeLock(now);
                 break;
             }
@@ -656,7 +672,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
             box.setGravity(Gravity.CENTER);
-            box.setBackgroundColor(Color.BLACK);
+            // In a dark room a black screen leaves the face unlit, so the camera can't see the child
+            // move back. A soft grey screen lights the face a little and still blocks the video.
+            box.setBackgroundColor(lastMean < 40 ? 0xFF5A5A5A : Color.BLACK);
             int pad = dp(32);
             box.setPadding(pad, pad, pad, pad);
             overlayIcon = text("", 64, Color.WHITE);
