@@ -56,7 +56,7 @@ public final class AppsActivity extends Activity {
             Ui.divider(this, top);
             TextView fix = Ui.text(this, null, "Turn on", 14, Ui.WARN, true);
             Ui.row(this, top, Ui.icon(this, "⚠️", Ui.WARN_SOFT, 40), "Allow 'Usage access'",
-                    "Needed to know which app is open. Until then Eye Safe Kids protects in every app.", fix,
+                    "Needed to know which app is open. Until then protection waits.", fix,
                     v -> Perms.request(this, Perms.USAGE));
         }
         if (!st.onlyChosenApps) return;

@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -157,8 +158,21 @@ public final class MainActivity extends Activity {
         if (!(usage && apps && kids)) c.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
         Ui.row(this, c, Ui.icon(this, usage ? "✅" : "⚠️", Color.WHITE, 40), "Know which app is open",
                 usage ? (st.onlyChosenApps ? "Allowed" : "Not needed: protecting in every app")
-                        : "Required · tap and switch on 'Permit usage access' for Eye Safe Kids. Until then protection waits.",
+                        : "Required · tap and switch on 'Permit usage access' for Eye Safe Kids. Until then protection waits. "
+                        + "Switch greyed out? Long-press here for the fix.",
                 null, v -> { if (!usage) Perms.request(this, Perms.USAGE); });
+        if (!usage) {
+            View last = c.getChildAt(c.getChildCount() - 1);
+            last.setOnLongClickListener(v -> {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle(L.t("Switch greyed out?"))
+                        .setMessage(L.t("Android locks this for apps installed from a file. Try the switch once and tap Close. Then open App info, "
+                                + "tap ⋮ (top right) → 'Allow restricted settings' and confirm. Come back and switch it on."))
+                        .setPositiveButton(L.t("Open App info"), (d, w) -> Perms.openAppInfo(this))
+                        .setNegativeButton(L.t("Close"), null).show();
+                return true;
+            });
+        }
         Ui.divider(this, c);
         Ui.row(this, c, Ui.icon(this, apps ? "📱" : "⚠️", Color.WHITE, 40), "Apps to protect",
                 st.onlyChosenApps ? (apps ? L.f("%d apps · camera is off in every other app", st.apps.size()) : L.t("Required · choose at least one app"))

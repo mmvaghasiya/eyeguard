@@ -35,6 +35,8 @@ public final class SettingsActivity extends Activity {
                 + "If a face is near the limit it keeps watching until it is safe again. Saves a lot of battery.", GuardService.spotLabel(st.checkEverySec));
     }
 
+    private boolean advanced;
+
     private void build() {
         LinearLayout body = Ui.screen(this, "Settings", "Only parents can see this page.", true);
 
@@ -60,24 +62,27 @@ public final class SettingsActivity extends Activity {
         Ui.row(this, wp, Ui.icon(this, "📱", Ui.PRIMARY_SOFT, 44), "Apps to protect",
                 st.onlyChosenApps ? L.f("Only while one of %d chosen apps is open", st.apps.size()) : L.t("In every app"), null,
                 v -> startActivity(new Intent(this, AppsActivity.class)));
-        Ui.divider(this, wp);
-        Ui.title(this, wp, "How often to check");
-        final int[] secs = {0, 15, 30, 60, 120, 300, 600};
-        String[] labels = {"Always", "15 s", "30 s", "1 min", "2 min", "5 min", "10 min", "Custom…"};
-        int sel = 7;
-        for (int i = 0; i < secs.length; i++) if (secs[i] == st.checkEverySec) sel = i;
-        final TextView howNote = Ui.note(this, null, checkNote());
-        Ui.choices(this, wp, labels, sel, i -> {
-            if (i < secs.length) { st.checkEverySec = secs[i]; st.save(); howNote.setText(checkNote()); return; }
-            Ui.askText(this, "Check every how many minutes? (1–60)", st.checkEverySec >= 60 ? String.valueOf(st.checkEverySec / 60) : "", false, t -> {
-                try {
-                    int m = Math.max(1, Math.min(60, Integer.parseInt(t.trim())));
-                    st.checkEverySec = m * 60; st.save();
-                } catch (Exception ignored) {}
-                build();
-            });
-        });
-        wp.addView(howNote);
+        Ui.section(this, body, "Parent PIN");
+        LinearLayout pin = Ui.card(this, body);
+        Ui.row(this, pin, Ui.icon(this, "🔐", Ui.PURPLE_SOFT, 44), st.hasPin() ? "Change PIN" : "Set a PIN",
+                st.hasPin() ? "Protects settings, switching off and uninstalling" : "Recommended — children can change settings without it",
+                null, v -> Ui.askText(this, "New PIN (4–8 digits)", "", true, a -> {
+                    if (a.length() < 4) { Toast.makeText(this, L.t("Use at least 4 digits"), Toast.LENGTH_SHORT).show(); return; }
+                    Ui.askText(this, "Type the PIN again", "", true, b -> {
+                        if (!a.equals(b)) { Toast.makeText(this, L.t("PINs didn't match"), Toast.LENGTH_SHORT).show(); return; }
+                        st.setPin(a);
+                        Store.parentUnlocked(10 * 60 * 1000L);
+                        Toast.makeText(this, L.t("PIN saved"), Toast.LENGTH_SHORT).show();
+                        build();
+                    });
+                }));
+        if (st.hasPin()) {
+            Ui.divider(this, pin);
+            Ui.row(this, pin, Ui.icon(this, "🗑️", Ui.DANGER_SOFT, 44), "Remove PIN", "Anyone could change settings", null,
+                    v -> new AlertDialog.Builder(this).setMessage(L.t("Remove the parent PIN?"))
+                            .setPositiveButton(L.t("Remove"), (d, w) -> { st.setPin(""); build(); })
+                            .setNegativeButton(L.t("Cancel"), null).show());
+        }
 
         Ui.section(this, body, "Language");
         LinearLayout lg = Ui.card(this, body);
@@ -92,6 +97,54 @@ public final class SettingsActivity extends Activity {
                         build();
                     }).show();
                 });
+
+        Ui.section(this, body, "Help");
+        LinearLayout hp = Ui.card(this, body);
+        Ui.row(this, hp, Ui.icon(this, "?", Ui.PRIMARY_SOFT, 40), "Help & guide", "What every button and setting does", null,
+                v -> startActivity(new Intent(this, HelpActivity.class)));
+
+        Ui.section(this, body, "Privacy");
+        LinearLayout pr = Ui.card(this, body);
+        Ui.note(this, pr, "Camera pictures are checked on this phone and thrown away straight away. Nothing is uploaded. "
+                + "Faces are saved only as anonymous number codes, never as photos.");
+        Ui.row(this, pr, Ui.icon(this, "\u2709\uFE0F", Ui.BLUE_SOFT, 40), "Help & support", "support.scankar@gmail.com", null, v -> {
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:support.scankar@gmail.com"))
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Eye Safe Kids help (" + Updater.installedName(this) + ")"));
+            } catch (Exception ignored) {}
+        });
+        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCC4", Ui.BLUE_SOFT, 40), "Privacy policy", null, null, v -> HelpActivity.openUrl(this, Legal.PRIVACY_URL));
+        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCDC", Ui.BLUE_SOFT, 40), "Terms of use", null, null, v -> HelpActivity.openUrl(this, Legal.TERMS_URL));
+        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDDD1\uFE0F", Ui.DANGER_SOFT, 40), "Delete all data",
+                "Children, face codes, settings, reports and PIN", null, v -> new AlertDialog.Builder(this)
+                        .setTitle(L.t("Delete all data?"))
+                        .setMessage(L.t("This removes every child, all face codes, settings, reports and the PIN from this phone. It can't be undone."))
+                        .setPositiveButton(L.t("Delete"), (d, w) -> { st.eraseAll(); Toast.makeText(this, L.t("All data deleted"), Toast.LENGTH_SHORT).show(); build(); })
+                        .setNegativeButton(L.t("Cancel"), null).show());
+        Ui.section(this, body, "Advanced");
+        LinearLayout ad = Ui.card(this, body);
+        Ui.switchRow(this, ad, "🔧", Ui.BLUE_SOFT, "Show advanced settings",
+                "Not needed for most families: the ready-made settings already protect eyes and save battery",
+                advanced, (sw, on) -> { advanced = on; build(); });
+        if (advanced) {
+        Ui.section(this, body, "How often to check");
+        LinearLayout wp2 = Ui.card(this, body);
+        final int[] secs = {0, 15, 30, 60, 120, 300, 600};
+        String[] labels = {"Always", "15 s", "30 s", "1 min", "2 min", "5 min", "10 min", "Custom…"};
+        int sel = 7;
+        for (int i = 0; i < secs.length; i++) if (secs[i] == st.checkEverySec) sel = i;
+        final TextView howNote = Ui.note(this, null, checkNote());
+        Ui.choices(this, wp2, labels, sel, i -> {
+            if (i < secs.length) { st.checkEverySec = secs[i]; st.save(); howNote.setText(checkNote()); return; }
+            Ui.askText(this, "Check every how many minutes? (1–60)", st.checkEverySec >= 60 ? String.valueOf(st.checkEverySec / 60) : "", false, t -> {
+                try {
+                    int m = Math.max(1, Math.min(60, Integer.parseInt(t.trim())));
+                    st.checkEverySec = m * 60; st.save();
+                } catch (Exception ignored) {}
+                build();
+            });
+        });
+        wp2.addView(howNote);
 
         Ui.section(this, body, "Sensitivity");
         LinearLayout se = Ui.card(this, body);
@@ -116,28 +169,6 @@ public final class SettingsActivity extends Activity {
         Ui.switchRow(this, sm, "👁️", Ui.BLUE_SOFT, "Only when looking at the screen",
                 "Ignore faces turned fully sideways. Off = react to every close face (safer)",
                 st.requireFacing, (s, v) -> { st.requireFacing = v; st.save(); });
-
-        Ui.section(this, body, "Parent PIN");
-        LinearLayout pin = Ui.card(this, body);
-        Ui.row(this, pin, Ui.icon(this, "🔐", Ui.PURPLE_SOFT, 44), st.hasPin() ? "Change PIN" : "Set a PIN",
-                st.hasPin() ? "Protects settings, switching off and uninstalling" : "Recommended — children can change settings without it",
-                null, v -> Ui.askText(this, "New PIN (4–8 digits)", "", true, a -> {
-                    if (a.length() < 4) { Toast.makeText(this, L.t("Use at least 4 digits"), Toast.LENGTH_SHORT).show(); return; }
-                    Ui.askText(this, "Type the PIN again", "", true, b -> {
-                        if (!a.equals(b)) { Toast.makeText(this, L.t("PINs didn't match"), Toast.LENGTH_SHORT).show(); return; }
-                        st.setPin(a);
-                        Store.parentUnlocked(10 * 60 * 1000L);
-                        Toast.makeText(this, L.t("PIN saved"), Toast.LENGTH_SHORT).show();
-                        build();
-                    });
-                }));
-        if (st.hasPin()) {
-            Ui.divider(this, pin);
-            Ui.row(this, pin, Ui.icon(this, "🗑️", Ui.DANGER_SOFT, 44), "Remove PIN", "Anyone could change settings", null,
-                    v -> new AlertDialog.Builder(this).setMessage(L.t("Remove the parent PIN?"))
-                            .setPositiveButton(L.t("Remove"), (d, w) -> { st.setPin(""); build(); })
-                            .setNegativeButton(L.t("Cancel"), null).show());
-        }
 
         Ui.section(this, body, "Permissions");
         LinearLayout pm = Ui.card(this, body);
@@ -166,29 +197,7 @@ public final class SettingsActivity extends Activity {
             Updater.checkNow(this, m -> runOnUiThread(() -> msg.setText(m)));
         });
 
-        Ui.section(this, body, "Help");
-        LinearLayout hp = Ui.card(this, body);
-        Ui.row(this, hp, Ui.icon(this, "?", Ui.PRIMARY_SOFT, 40), "Help & guide", "What every button and setting does", null,
-                v -> startActivity(new Intent(this, HelpActivity.class)));
-
-        Ui.section(this, body, "Privacy");
-        LinearLayout pr = Ui.card(this, body);
-        Ui.note(this, pr, "Camera pictures are checked on this phone and thrown away straight away. Nothing is uploaded. "
-                + "Faces are saved only as anonymous number codes, never as photos.");
-        Ui.row(this, pr, Ui.icon(this, "\u2709\uFE0F", Ui.BLUE_SOFT, 40), "Help & support", "support.scankar@gmail.com", null, v -> {
-            try {
-                startActivity(new android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:support.scankar@gmail.com"))
-                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Eye Safe Kids help (" + Updater.installedName(this) + ")"));
-            } catch (Exception ignored) {}
-        });
-        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCC4", Ui.BLUE_SOFT, 40), "Privacy policy", null, null, v -> HelpActivity.openUrl(this, Legal.PRIVACY_URL));
-        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCDC", Ui.BLUE_SOFT, 40), "Terms of use", null, null, v -> HelpActivity.openUrl(this, Legal.TERMS_URL));
-        Ui.row(this, pr, Ui.icon(this, "\uD83D\uDDD1\uFE0F", Ui.DANGER_SOFT, 40), "Delete all data",
-                "Children, face codes, settings, reports and PIN", null, v -> new AlertDialog.Builder(this)
-                        .setTitle(L.t("Delete all data?"))
-                        .setMessage(L.t("This removes every child, all face codes, settings, reports and the PIN from this phone. It can't be undone."))
-                        .setPositiveButton(L.t("Delete"), (d, w) -> { st.eraseAll(); Toast.makeText(this, L.t("All data deleted"), Toast.LENGTH_SHORT).show(); build(); })
-                        .setNegativeButton(L.t("Cancel"), null).show());
+        }
         Ui.space(this, body, 6);
         Ui.button(this, body, "Run setup again", false, v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 3)));
     }

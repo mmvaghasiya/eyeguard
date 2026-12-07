@@ -40,8 +40,6 @@ public final class SetupActivity extends Activity {
         steps.add(Perms.CAMERA);
         steps.add(Perms.OVERLAY);
         steps.add(Perms.USAGE);
-        steps.add(APPS);
-        steps.add(OFTEN);
         if (Build.VERSION.SDK_INT >= 33) steps.add(Perms.NOTIFY);
         if (Perms.available(this, Perms.TAMPER)) steps.add(Perms.TAMPER);
         steps.add(Perms.BATTERY);
@@ -229,12 +227,15 @@ public final class SetupActivity extends Activity {
             req.setGravity(Gravity.CENTER);
         }
         Ui.button(this, body, info[3], true, v -> { asked = true; Perms.request(this, which); });
-        if (which == Perms.TAMPER && Build.VERSION.SDK_INT >= 33) {
+        if ((which == Perms.TAMPER || which == Perms.USAGE) && Build.VERSION.SDK_INT >= 33) {
             Ui.space(this, body, 8);
             LinearLayout tip = Ui.card(this, body);
             tip.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 18)));
-            Ui.title(this, tip, "Switch greyed out?");
-            Ui.note(this, tip, "Open App info, tap ⋮ (top right) → 'Allow restricted settings', then come back and try again.");
+            Ui.title(this, tip, "Switch is grey or says 'restricted setting'?");
+            Ui.note(this, tip, "1. Tap the switch once, then tap Close.\n"
+                    + "2. Tap 'Open App info' below.\n"
+                    + "3. Tap ⋮ (top right) → 'Allow restricted settings' and confirm.\n"
+                    + "4. Come back here and tap 'Open setting' again.");
             Ui.button(this, tip, "Open App info", false, v -> Perms.openAppInfo(this));
         }
         if (!required(which)) Ui.button(this, body, "Not now", false, v -> next());
@@ -249,9 +250,8 @@ public final class SetupActivity extends Activity {
                     "Needed to cover YouTube, games or chats when someone is too close. Find Eye Safe Kids in the list and switch it on.",
                     "Open setting"};
             case Perms.USAGE: return new String[]{"📱", "Know which app is open",
-                    "So the camera works only in the apps you choose (YouTube, games, chats…) and stays off in Maps and everything else. "
-                            + "This saves a lot of battery. Find Eye Safe Kids in the list and switch on 'Permit usage access'. "
-                            + "Eye Safe Kids only checks which app is in front; nothing is saved or sent.",
+                    "So the camera works only in YouTube, games, chats and other kids' apps, and stays off everywhere else to save battery.\n\n"
+                            + "Tap the button, choose Eye Safe Kids and switch it on.",
                     "Open setting"};
             case Perms.NOTIFY: return new String[]{"🔔", "Show a small notification",
                     "Android requires a notification while protection runs in the background.", "Allow notifications"};
