@@ -370,22 +370,26 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 }
                 break;
             case CLOSE:
-            case LOST:
+            case LOST: {
+                // Screen comes back on the very first picture at a safe distance: no waiting, no hold.
+                // While the same single face is still being re-identified, it is measured against the
+                // rules of the child the warning is for (not the strictest of everyone saved).
+                float ratioNow = r.worstRatio;
+                if (r.worst != null && faces.size() == 1 && !r.worst.recognised && blockRules != null && r.worst.feet > 0)
+                    ratioNow = r.worst.feet / (blockRules.limitFt * store.sensitivityMargin());
+                boolean safeNow = r.worst != null && ratioNow >= 1.02f;
+                if (safeNow) { endBlock(now); break; }
                 if (r.tooClose) {
                     lastCloseAt = now;
                     safeStreak = 0;
-                    if (r.worst != null) { blockRules = r.worst.rules; }
-                } else if (r.worst != null && r.worstRatio >= 1.03f) {
-                    safeStreak++;
-                } else if (!faces.isEmpty()) {
-                    safeStreak = 0;
+                    if (r.worst != null && r.worst.recognised) { blockRules = r.worst.rules; }
                 }
                 if (r.tooClose && blockRules != null && !blockRules.blocksScreen() && now - lastAlertAt > 2500) alert(blockRules);
-                if (safeStreak >= 2) endBlock(now);                       // seen at a safe distance: screen back now
-                else if (faces.isEmpty() && covered && coveredSince > 0 && now - coveredSince > 1200) switchTo(COVERED);
+                if (faces.isEmpty() && covered && coveredSince > 0 && now - coveredSince > 1200) switchTo(COVERED);
                 else if (faces.isEmpty() && now - lastFaceAt > 2500 && now - lastCloseAt > 2500) endBlock(now); // phone put down
                 else maybeLock(now);
                 break;
+            }
             case COVERED:
                 if (!covered) endBlock(now);
                 break;
