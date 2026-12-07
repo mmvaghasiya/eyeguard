@@ -101,9 +101,8 @@ jobs:
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Store files 3.${VC}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" store
       # Google Play: every build is uploaded to the closed test track automatically once the
-      # PLAY_SERVICE_ACCOUNT_JSON secret exists. PLAY_RELEASE_STATUS: "draft" (default, a parent
-      # sends it for review in Play Console) or "completed" (sent to Google for review and rolled
-      # out by itself). Play then updates phones automatically.
+      # PLAY_SERVICE_ACCOUNT_JSON secret exists. PLAY_RELEASE_STATUS: "completed" (default: sent to
+      # Google for review and rolled out once approved) or "draft" (a parent sends it in Play Console).
       - name: Upload to Google Play
         if: env.PLAY_JSON != ''
         uses: r0adkll/upload-google-play@v1
@@ -112,7 +111,7 @@ jobs:
           packageName: com.eyesafekids.app
           releaseFiles: EyeSafeKids-play.aab
           track: ${{ vars.PLAY_TRACK || 'alpha' }}
-          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
       - name: Keep a copy on the apk branch
         run: |
           mkdir /tmp/apk && cp EyeGuard.apk EyeSafeKids-play.aab version.json /tmp/apk/
