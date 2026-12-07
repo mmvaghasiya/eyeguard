@@ -55,7 +55,8 @@ import java.util.Map;
  */
 public final class GuardService extends Service implements FrontCamera.Listener {
     public static final String ACTION_PAUSE = "pause", ACTION_RESUME = "resume";
-    private static final String CHANNEL = "guard";
+    /** Minimum importance: no icon in the status bar, folded at the bottom of the notification list. */
+    private static final String CHANNEL = "guard_quiet";
     private static final int NOTE_ID = 7;
     private static final int NONE = 0, CLOSE = 1, LOST = 2, COVERED = 3, BREAK = 4;
     // frame intervals [speed][no face, face far, face near, blocked]
@@ -119,7 +120,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         com.eyeguard.app.L.init(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Eye protection", NotificationManager.IMPORTANCE_LOW);
+            try { nm.deleteNotificationChannel("guard"); } catch (Exception ignored) {}
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Eye protection", NotificationManager.IMPORTANCE_MIN);
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
