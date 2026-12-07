@@ -348,7 +348,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         checkDarkRoom(now);
         final boolean dark = lastMean < 40;
 
-        List<Face> faces = engine.scan(frame, scan);
+        // Dark room: brighten the picture first (like a camera's night mode), so a face lit only by the
+        // screen is still found. Tested: very dim faces found clearly, grainy dark pictures give no faces.
+        com.eyeguard.app.vision.ImageSource img = lastMean >= 60 ? frame
+                : new com.eyeguard.app.vision.GainSource(frame, (float) Math.min(5, 90 / Math.max(8, lastMean)));
+        List<Face> faces = engine.scan(img, scan);
         // In a dark room the picture is dim and grainy, and shadows can look like a huge face right at
         // the lens. Only clear, face-shaped detections count there, and a "face" filling most of the
         // picture must be very sure. (Applies to warnings only; the camera keeps looking.)
@@ -366,7 +370,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (!faces.isEmpty()) covered = false;   // a face is visible: judge the face instead
         if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
         if (!faces.isEmpty()) lastFaceAt = now;
-        ProximityJudge.Result r = judge.judge(faces, frame, cam.focalPx, store, engine, now);
+        ProximityJudge.Result r = judge.judge(faces, img, cam.focalPx, store, engine, now);
         // The camera may have been stopped (home pressed, screen off) while this picture was being
         // checked: then its result is out of date and must not start or keep a warning.
         if (mySession != session || !cam.isRunning()) return;
