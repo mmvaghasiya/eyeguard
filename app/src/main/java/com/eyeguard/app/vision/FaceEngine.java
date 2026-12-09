@@ -84,6 +84,20 @@ public final class FaceEngine {
             if (any == null && !f.isEmpty()) any = f;
             if (sc > bestScore) { best = f; bestScore = sc; bestAngle = a; }
         }
+        if (bestScore < 0.7f) {
+            // Zoom out: a face that is very close, or partly outside the picture because the child is
+            // watching from the side, from above or from below, fits whole again. Measured: faces cut
+            // off at an edge go from not found / ~0.4 to ~0.65-0.9.
+            PadSource ps = new PadSource(img, 1.8f);
+            List<Face> f = shortRange.detect(ps);
+            for (Face x : f) ps.toParent(x);
+            float sc = trustedScore(f, a0);
+            float raw = 0;
+            for (Face x : f) raw = Math.max(raw, x.score);
+            if (any == null && !f.isEmpty()) any = f;
+            else if (any != null && !f.isEmpty() && raw > any.get(0).score) any = f;
+            if (sc > bestScore) { best = f; bestScore = sc; bestAngle = a0; }
+        }
         if (bestScore <= 0) {
             if (++st.misses >= 6) st.angle = 0;
             return any != null ? any : new ArrayList<Face>();

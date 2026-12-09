@@ -130,6 +130,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             else startForeground(NOTE_ID, note("Protecting eyes"));
         } catch (Exception e) {
             status = "Could not start: open Eye Safe Kids and tap Start";
+            askToRestart(this);
             stopSelf();
             return;
         }
@@ -163,6 +164,15 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         String a = intent != null ? intent.getAction() : null;
         if (ACTION_PAUSE.equals(a)) { paused = true; updateCamera(); }
         else if (ACTION_RESUME.equals(a)) { paused = false; updateCamera(); }
+        else if (a == null) {
+            // Started again while Eye Safe Kids is on screen: renew the foreground start so Android
+            // gives the camera back, and restart the camera if it had been refused.
+            try {
+                if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, note(status.isEmpty() ? "Protecting eyes" : status), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+            } catch (Exception ignored) {}
+            if (failures > 0 && camera != null) { failures = 0; session++; if (camera.isRunning()) camera.stop(); }
+            main.post(this::updateCamera);
+        }
         return START_STICKY;
     }
 
@@ -324,9 +334,35 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         return (sec / 60) + " min";
     }
 
+    /**
+     * Protection is on but Android won't give it the camera (it was restarted in the background). One tap
+     * on this notification fixes it; it disappears by itself once the camera works again.
+     */
+    public static void askToRestart(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26)
+                nm.createNotificationChannel(new NotificationChannel("restart", "Protection needs a tap", NotificationManager.IMPORTANCE_HIGH));
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(c, 7,
+                    new Intent(c, com.eyeguard.app.StarterActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "restart") : new Notification.Builder(c);
+            b.setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle(com.eyeguard.app.L.t("Tap to turn eye protection back on"))
+                    .setContentText(com.eyeguard.app.L.t("After a restart or update Android needs one tap before the camera can protect again."))
+                    .setContentIntent(pi).setAutoCancel(true);
+            nm.notify(8, b.build());
+        } catch (Exception ignored) {}
+    }
+
+    private static void clearRestartNote(Context c) {
+        try { ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).cancel(8); } catch (Exception ignored) {}
+    }
+
     @Override
     public void onCameraLost(String why) {
         failures++;
+        if (failures == 2) askToRestart(this);   // camera refused twice: most likely needs one tap
         setStatus("Waiting for camera: " + why);
         endBlock(SystemClock.elapsedRealtime());
         main.postDelayed(this::updateCamera, Math.min(15000, 1500L * failures));
@@ -337,6 +373,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     @Override
     public void onFrame(YuvSource frame, FrontCamera cam) {
         final int mySession = session;
+        if (failures >= 2) clearRestartNote(this);
         if (resetJudge) { resetJudge = false; judge.reset(); }
         failures = 0;
         long now = SystemClock.elapsedRealtime();
@@ -753,20 +790,39 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         releaseAudio();
     }
 
-    /** Asking for audio focus makes YouTube, Netflix and most players pause; they can resume after. */
+    private boolean pausedPlayback;
+
+    /**
+     * Pauses whatever is playing behind the warning: the "pause" media button (YouTube, Netflix,
+     * Instagram, Hotstar, music apps…) plus taking audio focus for apps that only listen to that.
+     * Playback starts again when the screen comes back, only if Eye Safe Kids was the one that paused it.
+     */
     private void grabAudio() {
         if (focusReq != null) return;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        pausedPlayback = am.isMusicActive();
+        if (pausedPlayback) mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE);
         focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 .setOnAudioFocusChangeListener(c -> {}).build();
         am.requestAudioFocus(focusReq);
     }
 
     private void releaseAudio() {
         if (focusReq == null) return;
-        ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocusRequest(focusReq);
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        am.abandonAudioFocusRequest(focusReq);
         focusReq = null;
+        if (pausedPlayback && !am.isMusicActive()) mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
+        pausedPlayback = false;
+    }
+
+    private static void mediaKey(AudioManager am, int code) {
+        try {
+            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code));
+            am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
+        } catch (Exception ignored) {}
     }
 
     // ------------------------------------------------------------------ helpers

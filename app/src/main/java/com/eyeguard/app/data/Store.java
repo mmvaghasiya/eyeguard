@@ -40,6 +40,8 @@ public final class Store {
     /** 0 = check all the time; otherwise seconds between short camera checks (saves battery). */
     public int checkEverySec = DEFAULT_CHECK_SEC;
     // ---- App Lock (off until a parent turns it on)
+    /** Safe distance given to each new child (chosen in setup; changeable per child). */
+    public float childFt = 1.5f;
     public boolean appLockOn = false;
     public final java.util.Set<String> lockedApps = new java.util.LinkedHashSet<>();
     /** false = the parent PIN opens a locked app; true = a parent's face opens it too (PIN still works). */
@@ -95,6 +97,7 @@ public final class Store {
         onlyChosenApps = sp.getBoolean("onlyChosenApps", true);
         checkEverySec = sp.getInt("checkEvery2", DEFAULT_CHECK_SEC);
         appLockOn = sp.getBoolean("appLockOn", false);
+        childFt = sp.getFloat("childFt", 1.5f);
         lockParentFace = sp.getBoolean("lockParentFace", false);
         lockedApps.clear();
         try {
@@ -163,6 +166,7 @@ public final class Store {
                     .putBoolean("onlyChosenApps", onlyChosenApps)
                     .putInt("checkEvery2", checkEverySec)
                     .putBoolean("appLockOn", appLockOn)
+                    .putFloat("childFt", childFt)
                     .putBoolean("lockParentFace", lockParentFace)
                     .putString("lockedApps", new JSONArray(lockedApps).toString())
                     .putString("apps", new JSONArray(apps).toString())
@@ -178,7 +182,7 @@ public final class Store {
         Person p = new Person();
         p.id = UUID.randomUUID().toString();
         p.name = "Child " + (people.size() + 1);
-        p.rules.limitFt = 1.5f;
+        p.rules.limitFt = childFt;
         p.rules.action = everyone.action;
         people.add(p);
         return p;

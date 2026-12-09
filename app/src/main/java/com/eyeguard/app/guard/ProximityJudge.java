@@ -153,7 +153,8 @@ public final class ProximityJudge {
             if (st.requireFacing && !s.facing) s.ignored = true;
             // Faces only. A weak detection counts only where a clear face was seen a moment ago (a face
             // partly covered by a hand); on its own it is a pattern, toy or poster and is ignored.
-            boolean strong = f.score >= 0.6f && (f.trusted || f.score >= 0.75f);
+            // (a face turned sideways or cut off at the edge often has an odd shape, so 0.65 is enough there)
+            boolean strong = f.score >= 0.6f && (f.trusted || f.score >= 0.65f);
             if (strong) t.strongAt = now;
             else if (now - t.strongAt > 1500) { s.ignored = true; s.label = "Not a face"; }
             s.tooClose = !s.ignored && worst < 1f;

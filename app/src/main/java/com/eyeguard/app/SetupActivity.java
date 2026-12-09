@@ -24,7 +24,8 @@ import java.util.List;
  * only asked for when they apply to this edition of the app. Granted steps move on by themselves.
  */
 public final class SetupActivity extends Activity {
-    private static final int LANGUAGE = -3, WELCOME = -2, CONSENT = -1, PIN = 100, CHILD = 101, DONE = 102, APPS = 103, OFTEN = 104;
+    private boolean appsCustom;
+    private static final int LANGUAGE = -3, WELCOME = -2, CONSENT = -1, PIN = 100, CHILD = 101, DONE = 102, APPS = 103, OFTEN = 104, DIST = 105;
     private Store st;
     private final List<Integer> steps = new ArrayList<>();
     private int pos;
@@ -40,6 +41,8 @@ public final class SetupActivity extends Activity {
         steps.add(Perms.CAMERA);
         steps.add(Perms.OVERLAY);
         steps.add(Perms.USAGE);
+        steps.add(APPS);
+        steps.add(DIST);
         if (Build.VERSION.SDK_INT >= 33) steps.add(Perms.NOTIFY);
         if (Perms.available(this, Perms.TAMPER)) steps.add(Perms.TAMPER);
         steps.add(Perms.BATTERY);
@@ -55,7 +58,7 @@ public final class SetupActivity extends Activity {
 
     private int step() { return steps.get(pos); }
     private static boolean isPerm(int s) { return s >= 0 && s < Perms.COUNT; }
-    private static boolean required(int s) { return s == Perms.CAMERA || s == Perms.OVERLAY || s == Perms.NOTIFY || s == Perms.USAGE; }
+    private static boolean required(int s) { return s == Perms.CAMERA || s == Perms.OVERLAY || s == Perms.NOTIFY || s == Perms.USAGE || s == Perms.BATTERY; }
 
     @Override
     protected void onResume() {
@@ -138,14 +141,53 @@ public final class SetupActivity extends Activity {
         }
         if (isPerm(s)) { permPage(body, s); return; }
         if (s == APPS) {
-            page(body, "📱", Ui.PRIMARY_SOFT, "Which apps should be protected?",
-                    L.f("%d popular apps (YouTube, Netflix, Instagram, games…) are already chosen. The camera works only while one of them is open, "
-                            + "and stays off in Maps, the phone's camera and everything else. You can change this anytime.", st.apps.size()));
-            Ui.button(this, body, "Review apps", false, v -> startActivity(new Intent(this, AppsActivity.class)));
+            page(body, "📱", Ui.PRIMARY_SOFT, "Where should Eye Safe Kids watch?",
+                    "The camera works only in these apps, so it saves battery and stays off in Maps, the camera and everything else.");
+            LinearLayout c = Ui.card(this, body);
+            int mode = !st.onlyChosenApps ? 1 : appsCustom ? 2 : 0;
+            String[][] o = {
+                    {"⭐", "Recommended: video, social media, chats & games", "YouTube, Netflix, Instagram, Snapchat, WhatsApp, Hotstar, Free Fire, BGMI, Roblox… (best for most families)"},
+                    {"🌐", "Every app", "Safest, but uses more battery"},
+                    {"✋", "Let me choose", "Pick apps from the list of installed apps"}};
+            for (int i = 0; i < o.length; i++) {
+                final int k = i;
+                if (i > 0) Ui.divider(this, c);
+                TextView mark = Ui.text(this, null, mode == i ? "✓" : "", 22, Ui.PRIMARY, true);
+                Ui.row(this, c, Ui.icon(this, o[i][0], Ui.PRIMARY_SOFT, 40), o[i][1], o[i][2], mark, v -> {
+                    appsCustom = k == 2;
+                    st.onlyChosenApps = k != 1;
+                    if (k == 0) { st.apps.clear(); java.util.Collections.addAll(st.apps, Store.POPULAR_APPS); }
+                    st.save();
+                    if (k == 2) startActivity(new Intent(this, AppsActivity.class));
+                    build();
+                });
+            }
             Ui.button(this, body, "Continue", true, v -> {
                 if (st.onlyChosenApps && st.apps.isEmpty()) { Toast.makeText(this, L.t("Choose at least one app"), Toast.LENGTH_SHORT).show(); return; }
                 next();
             });
+            return;
+        }
+        if (s == DIST) {
+            page(body, "📏", Ui.BLUE_SOFT, "Safe distance from the screen",
+                    "If a face comes closer than this, the screen goes dark. You can set a different distance for each child later.");
+            LinearLayout c = Ui.card(this, body);
+            final float[] ft = {1.0f, 1.5f, 2.0f};
+            String[] labels = {"1 ft (30 cm)", "1.5 ft (45 cm) · recommended", "2 ft (60 cm) · strict"};
+            String[] notes = {"For older children", "A good everyday distance for phones", "For young children or tablets"};
+            for (int i = 0; i < ft.length; i++) {
+                final float v = ft[i];
+                if (i > 0) Ui.divider(this, c);
+                TextView mark = Ui.text(this, null, Math.abs(st.childFt - v) < 0.01f ? "✓" : "", 22, Ui.PRIMARY, true);
+                Ui.row(this, c, null, labels[i], notes[i], mark, x -> {
+                    st.childFt = v;
+                    st.everyone.limitFt = v;
+                    for (com.eyeguard.app.data.Person p : st.people) if (!p.parent) p.rules.limitFt = v;
+                    st.save();
+                    build();
+                });
+            }
+            Ui.button(this, body, "Continue", true, v -> next());
             return;
         }
         if (s == OFTEN) {

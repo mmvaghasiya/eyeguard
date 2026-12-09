@@ -13,7 +13,7 @@ import java.util.Locale;
 public final class License {
     /** Switch on once the Razorpay licence server is running. */
     public static final boolean PAYMENTS_LIVE = false;
-    public static final int TRIAL_DAYS = 7;
+    public static final int TRIAL_DAYS = 14;
     private static final long DAY = 24L * 3600 * 1000;
 
     public static final class Plan {

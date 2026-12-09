@@ -42,7 +42,7 @@ Eye Safe Kids watches the distance for you, over any app — YouTube, Netflix, g
 🔋 LIGHT ON BATTERY
 • Sleeps when the screen is off and checks slowly when nobody is near
 
-Free for 7 days, then plans from ₹17/month (one plan per phone).
+Free for 14 days, then plans from ₹17/month (one plan per phone).
 
 Eye Safe Kids is a habit and wellness tool. It is not a medical device and does not diagnose or treat eye conditions.
 

@@ -42,6 +42,10 @@
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".AppsActivity" android:exported="false" />
         <activity android:name=".AppLockActivity" android:exported="false" />
+        <activity android:name=".StarterActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""
+            android:launchMode="singleInstance" />
         <activity android:name=".PersonActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CameraActivity" android:exported="false" android:screenOrientation="portrait" />
 
