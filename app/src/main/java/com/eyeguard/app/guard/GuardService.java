@@ -80,6 +80,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private String blockWho;
     private long blockStart, lastCloseAt, lastNearAt, lastFaceAt, coveredSince, breakEnd, cameraStartedAt;
     private volatile long lastFrameAt;
+    private double lightEma = -1;
+    private volatile float darkness;
     private volatile int session;
     private volatile boolean resetJudge;
     private int closeStreak, safeStreak, nearFrames;
@@ -286,7 +288,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     private long nextGap() {
         long base = store.checkEverySec * 1000L;
-        if (lastMean < 40 && store.darkMode >= 1) base *= 2;   // dark room: check half as often
+        base = Math.round(base * (1 + darkness));   // darker room: checks less often (up to half as often)
         return (long) (base * (0.7 + 0.6 * rnd.nextDouble()));   // a little random, so children can't time it
     }
 
@@ -396,8 +398,13 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         boolean covered = store.strict && isCovered(frame);
         if (!store.strict) isBlank(frame);   // keeps the brightness reading up to date
         checkDarkRoom(now);
-        final boolean dark = lastMean < 40;
-        Distance.steady = dark && store.darkMode >= 1;
+        // How dark is it, from 0 (normal light) to 1 (very dark)? Measured from the camera picture after the
+        // camera's own auto-exposure, smoothed like auto-brightness so it doesn't jump. Everything below
+        // adjusts gradually to it: brightening, how sure the app must be, how often it checks.
+        lightEma = lightEma < 0 ? lastMean : lightEma * 0.7 + lastMean * 0.3;
+        darkness = store.darkMode == 0 ? 0f : (float) Math.max(0, Math.min(1, (65 - lightEma) / 45));
+        final boolean dark = darkness > 0.55f;
+        Distance.steady = darkness > 0.3f;
 
         // Dark room: brighten the picture first (like a camera's night mode), so a face lit only by the
         // screen is still found. Tested: very dim faces found clearly, grainy dark pictures give no faces.
@@ -455,12 +462,16 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
         switch (state) {
             case NONE:
-                if (dark && store.darkMode == 2) { closeStreak = 0; break; }   // parent chose: no eye checks in the dark
+                if (dark && store.darkMode == 2) { closeStreak = 0; break; }   // parent chose (advanced): no eye checks in the dark
                 if (r.tooClose) {
                     closeStreak++;
                     // Dark room (default): be sure first: 4 pictures in a row and clearly (10%) too close.
-                    boolean sure = !dark || store.darkMode == 0 ? closeStreak >= 2 || (store.sensitivity >= 2 && r.worstRatio < 0.8f)
-                            : closeStreak >= 4 && r.worstRatio < 0.9f;
+                    // The darker it is, the surer it must be: 2 pictures in a row in good light, up to 4 and
+                    // clearly (up to 10%) inside the limit in a very dark room.
+                    int need = 2 + Math.round(2 * darkness);
+                    float within = 1f - 0.1f * darkness;
+                    boolean sure = (closeStreak >= need && r.worstRatio < within)
+                            || (darkness < 0.3f && store.sensitivity >= 2 && r.worstRatio < 0.8f);
                     if (sure) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
                 } else {
                     closeStreak = 0;
@@ -744,7 +755,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             box.setGravity(Gravity.CENTER);
             // In a dark room a black screen leaves the face unlit, so the camera can't see the child
             // move back. A soft grey screen lights the face a little and still blocks the video.
-            box.setBackgroundColor(lastMean < 40 ? 0xFF5A5A5A : Color.BLACK);
+            box.setBackgroundColor(darkness > 0.5f ? 0xFF5A5A5A : Color.BLACK);
             int pad = dp(32);
             box.setPadding(pad, pad, pad, pad);
             overlayIcon = text("", 64, Color.WHITE);
@@ -765,6 +776,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     PixelFormat.OPAQUE);
             lp.gravity = Gravity.CENTER;
             if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            // Like face unlock at night: in a dark room the warning screen lights the face a little
+            // (soft grey, brighter screen) so the camera sees the child move back and clears it fast.
+            if (darkness > 0.5f) lp.screenBrightness = 0.55f;
             try {
                 ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(box, lp);
                 overlay = box;

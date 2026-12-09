@@ -129,6 +129,12 @@ public final class SettingsActivity extends Activity {
                 "Not needed for most families: the ready-made settings already protect eyes and save battery",
                 advanced, (sw, on) -> { advanced = on; build(); });
         if (advanced) {
+        Ui.section(this, body, "In a dark room");
+        LinearLayout dk = Ui.card(this, body);
+        Ui.choices(this, dk, new String[]{"Like daytime", "Automatic (recommended)", "Pause"}, Math.max(0, Math.min(2, st.darkMode)),
+                i -> { st.darkMode = i; st.save(); });
+        Ui.note(this, dk, "Automatic: Eye Safe Kids measures how dark it is by itself and adjusts, like auto-brightness: "
+                + "it brightens the camera picture, makes sure before warning, and checks less often at night. Nothing to set.");
         Ui.section(this, body, "How often to check");
         LinearLayout wp2 = Ui.card(this, body);
         final int[] secs = {0, 15, 30, 60, 120, 300, 600};

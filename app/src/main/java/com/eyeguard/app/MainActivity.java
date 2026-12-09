@@ -192,13 +192,6 @@ public final class MainActivity extends Activity {
                 st.checkEverySec <= 0 ? L.t("Always · safest, uses the most battery")
                         : L.f("Every %s · watches non-stop when a face is near the limit", GuardService.spotLabel(st.checkEverySec)),
                 null, v -> pickFrequency());
-        Ui.divider(this, c);
-        String[] darkNames = {L.t("Same as daytime"), L.t("Fewer false alarms · checks half as often (recommended)"), L.t("Pause eye checks in the dark")};
-        Ui.row(this, c, Ui.icon(this, "🌙", Color.WHITE, 40), "In a dark room",
-                darkNames[Math.max(0, Math.min(2, st.darkMode))], null, v ->
-                        new android.app.AlertDialog.Builder(this).setTitle(L.t("In a dark room"))
-                                .setItems(darkNames, (d, i) -> { st.darkMode = i; st.save(); build(); })
-                                .setNegativeButton(L.t("Cancel"), null).show());
         boolean bg = Perms.ok(this, Perms.BATTERY);
         if (!bg) {
             Ui.divider(this, c);
