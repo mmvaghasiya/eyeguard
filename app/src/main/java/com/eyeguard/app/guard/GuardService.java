@@ -286,6 +286,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     private long nextGap() {
         long base = store.checkEverySec * 1000L;
+        if (lastMean < 40 && store.darkMode >= 1) base *= 2;   // dark room: check half as often
         return (long) (base * (0.7 + 0.6 * rnd.nextDouble()));   // a little random, so children can't time it
     }
 
@@ -396,6 +397,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (!store.strict) isBlank(frame);   // keeps the brightness reading up to date
         checkDarkRoom(now);
         final boolean dark = lastMean < 40;
+        Distance.steady = dark && store.darkMode >= 1;
 
         // Dark room: brighten the picture first (like a camera's night mode), so a face lit only by the
         // screen is still found. Tested: very dim faces found clearly, grainy dark pictures give no faces.
@@ -453,9 +455,13 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
         switch (state) {
             case NONE:
+                if (dark && store.darkMode == 2) { closeStreak = 0; break; }   // parent chose: no eye checks in the dark
                 if (r.tooClose) {
                     closeStreak++;
-                    if (closeStreak >= 2 || (store.sensitivity >= 2 && r.worstRatio < 0.8f)) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
+                    // Dark room (default): be sure first: 4 pictures in a row and clearly (10%) too close.
+                    boolean sure = !dark || store.darkMode == 0 ? closeStreak >= 2 || (store.sensitivity >= 2 && r.worstRatio < 0.8f)
+                            : closeStreak >= 4 && r.worstRatio < 0.9f;
+                    if (sure) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
                 } else {
                     closeStreak = 0;
                     if (store.strict && faces.isEmpty() && nearFrames >= 2 && lastNearRules != null && now - lastNearAt < 1500) {

@@ -22,6 +22,9 @@ public final class Distance {
     public static float mouthAngle(Face f, float focalPx) { return f.eyeMouth() / focalPx; }
 
     /** Distance in feet. */
+    /** Set while the room is dark: use the steadier middle estimate instead of the closest one. */
+    public static volatile boolean steady;
+
     public static float feet(Face f, float focalPx, Person p) {
         boolean cal = p != null && p.calibrated();
         float kEye = cal ? p.kEye : DEFAULT_K_EYE;
@@ -29,8 +32,13 @@ public final class Distance {
         float kMouth = cal && p.kMouth > 0 ? p.kMouth : (cal ? p.kEye * 0.9f : DEFAULT_K_MOUTH);
         float d = est(kFace, faceAngle(f, focalPx));
         if (f.trusted) {
-            d = Math.min(d, est(kEye, eyeAngle(f, focalPx)));
-            d = Math.min(d, est(kMouth, mouthAngle(f, focalPx)));
+            float e = est(kEye, eyeAngle(f, focalPx)), m = est(kMouth, mouthAngle(f, focalPx));
+            if (steady) {
+                // Dark, grainy picture: one jumpy measurement must not decide, so take the middle one.
+                float lo = Math.min(d, Math.min(e, m)), hi = Math.max(d, Math.max(e, m));
+                return d + e + m - lo - hi;
+            }
+            d = Math.min(d, Math.min(e, m));
         }
         return d;
     }

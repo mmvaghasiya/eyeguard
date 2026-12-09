@@ -42,6 +42,8 @@ public final class Store {
     // ---- App Lock (off until a parent turns it on)
     /** Safe distance given to each new child (chosen in setup; changeable per child). */
     public float childFt = 1.5f;
+    /** In a dark room: 0 = same as daytime, 1 = fewer false alarms (default), 2 = pause eye checks. */
+    public int darkMode = 1;
     /** Add apps that are used a lot today to the protected apps (never ones the parent removed). */
     public boolean autoAddApps = true;
     public int autoAddMinutes = 30;
@@ -110,6 +112,7 @@ public final class Store {
         checkEverySec = sp.getInt("checkEvery2", DEFAULT_CHECK_SEC);
         appLockOn = sp.getBoolean("appLockOn", false);
         childFt = sp.getFloat("childFt", 1.5f);
+        darkMode = sp.getInt("darkMode", 1);
         autoAddApps = sp.getBoolean("autoAddApps", true);
         autoAddMinutes = sp.getInt("autoAddMinutes", 30);
         removedApps.clear();
@@ -192,6 +195,7 @@ public final class Store {
                     .putInt("checkEvery2", checkEverySec)
                     .putBoolean("appLockOn", appLockOn)
                     .putFloat("childFt", childFt)
+                    .putInt("darkMode", darkMode)
                     .putBoolean("autoAddApps", autoAddApps)
                     .putInt("autoAddMinutes", autoAddMinutes)
                     .putString("removedApps", new JSONArray(removedApps).toString())
