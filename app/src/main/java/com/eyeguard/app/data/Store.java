@@ -42,6 +42,10 @@ public final class Store {
     // ---- App Lock (off until a parent turns it on)
     /** Safe distance given to each new child (chosen in setup; changeable per child). */
     public float childFt = 1.5f;
+    /** Add apps that are used a lot today to the protected apps (never ones the parent removed). */
+    public boolean autoAddApps = true;
+    public int autoAddMinutes = 30;
+    public final java.util.Set<String> removedApps = new java.util.LinkedHashSet<>();
     public boolean appLockOn = false;
     public final java.util.Set<String> lockedApps = new java.util.LinkedHashSet<>();
     /** false = the parent PIN opens a locked app; true = a parent's face opens it too (PIN still works). */
@@ -98,6 +102,13 @@ public final class Store {
         checkEverySec = sp.getInt("checkEvery2", DEFAULT_CHECK_SEC);
         appLockOn = sp.getBoolean("appLockOn", false);
         childFt = sp.getFloat("childFt", 1.5f);
+        autoAddApps = sp.getBoolean("autoAddApps", true);
+        autoAddMinutes = sp.getInt("autoAddMinutes", 30);
+        removedApps.clear();
+        try {
+            JSONArray ra = new JSONArray(sp.getString("removedApps", "[]"));
+            for (int i = 0; i < ra.length(); i++) removedApps.add(ra.getString(i));
+        } catch (Exception ignored) {}
         lockParentFace = sp.getBoolean("lockParentFace", false);
         lockedApps.clear();
         try {
@@ -167,6 +178,9 @@ public final class Store {
                     .putInt("checkEvery2", checkEverySec)
                     .putBoolean("appLockOn", appLockOn)
                     .putFloat("childFt", childFt)
+                    .putBoolean("autoAddApps", autoAddApps)
+                    .putInt("autoAddMinutes", autoAddMinutes)
+                    .putString("removedApps", new JSONArray(removedApps).toString())
                     .putBoolean("lockParentFace", lockParentFace)
                     .putString("lockedApps", new JSONArray(lockedApps).toString())
                     .putString("apps", new JSONArray(apps).toString())

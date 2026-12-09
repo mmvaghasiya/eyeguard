@@ -156,9 +156,11 @@ public final class MainActivity extends Activity {
         int children = 0;
         for (com.eyeguard.app.data.Person pp : st.people) if (!pp.parent) children++;
         boolean kids = children > 0 || st.everyone.enabled;
-        Ui.section(this, body, usage && apps && kids ? "Protection setup" : "Finish protection setup");
+        boolean done = usage && apps && kids && Perms.ok(this, Perms.BATTERY);
+        Ui.section(this, body, done ? "Protection setup" : "Finish protection setup");
         LinearLayout c = Ui.card(this, body);
-        if (!(usage && apps && kids)) c.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
+        // highlighted: green when everything is set, orange while something still needs the parent
+        c.setBackground(Ui.round(done ? Ui.PRIMARY_SOFT : Ui.WARN_SOFT, Ui.dp(this, 22)));
         Ui.row(this, c, Ui.icon(this, usage ? "✅" : "⚠️", Color.WHITE, 40), "Know which app is open",
                 usage ? (st.onlyChosenApps ? "Allowed" : "Not needed: protecting in every app")
                         : "Required · tap and switch on 'Permit usage access' for Eye Safe Kids. Until then protection waits. "
@@ -182,10 +184,19 @@ public final class MainActivity extends Activity {
                         : L.t("Every app (uses more battery)"),
                 null, v -> startActivity(new Intent(this, AppsActivity.class)));
         Ui.divider(this, c);
+        Ui.row(this, c, Ui.icon(this, "📏", Color.WHITE, 40), "Safe distance",
+                L.f("%s ft for children · tap to change", trim(st.childFt)), null, v -> pickDistance());
+        Ui.divider(this, c);
         Ui.row(this, c, Ui.icon(this, "⏱️", Color.WHITE, 40), "How often to check",
                 st.checkEverySec <= 0 ? L.t("Always · safest, uses the most battery")
                         : L.f("Every %s · watches non-stop when a face is near the limit", GuardService.spotLabel(st.checkEverySec)),
-                null, v -> open(SettingsActivity.class));
+                null, v -> pickFrequency());
+        boolean bg = Perms.ok(this, Perms.BATTERY);
+        if (!bg) {
+            Ui.divider(this, c);
+            Ui.row(this, c, Ui.icon(this, "⚠️", Color.WHITE, 40), "Run in background",
+                    "Required · otherwise the phone's battery saver can stop protection", null, v -> Perms.request(this, Perms.BATTERY));
+        }
         Ui.divider(this, c);
         Ui.row(this, c, Ui.icon(this, kids ? "🧒" : "⚠️", Color.WHITE, 40), "Who is protected",
                 kids ? L.f("%d children", children) + (st.everyone.enabled ? " · " + L.t("everyone else too") : "")
@@ -196,6 +207,35 @@ public final class MainActivity extends Activity {
                     st.save();
                     startActivity(new Intent(this, PersonActivity.class).putExtra("id", p.id).putExtra("new", true));
                 });
+        Ui.divider(this, c);
+        Ui.row(this, c, Ui.icon(this, "🧭", Color.WHITE, 40), "Run setup again",
+                "Step by step: permissions, apps, distance, PIN and children", null,
+                v -> startActivity(new Intent(this, SetupActivity.class).putExtra("step", 3)));
+    }
+
+    private static String trim(float f) {
+        return f == Math.round(f) ? String.valueOf(Math.round(f)) : String.format(java.util.Locale.US, "%.1f", f);
+    }
+
+    private void pickDistance() {
+        final float[] ft = {1.0f, 1.5f, 2.0f, 2.5f};
+        String[] labels = {L.t("1 ft (30 cm)"), L.t("1.5 ft (45 cm) · recommended"), L.t("2 ft (60 cm) · strict"), L.t("2.5 ft (75 cm) · very strict")};
+        new android.app.AlertDialog.Builder(this).setTitle(L.t("Safe distance for all children"))
+                .setItems(labels, (d, i) -> {
+                    st.childFt = ft[i];
+                    st.everyone.limitFt = ft[i];
+                    for (Person p : st.people) if (!p.parent) p.rules.limitFt = ft[i];
+                    st.save();
+                    build();
+                }).setNegativeButton(L.t("Cancel"), null).show();
+    }
+
+    private void pickFrequency() {
+        final int[] secs = {0, 15, 30, 60, 120, 300};
+        String[] labels = {L.t("Always (safest, most battery)"), L.t("Every 15 s (recommended)"), L.t("Every 30 s"), L.t("Every 1 min"), L.t("Every 2 min"), L.t("Every 5 min")};
+        new android.app.AlertDialog.Builder(this).setTitle(L.t("How often to check"))
+                .setItems(labels, (d, i) -> { st.checkEverySec = secs[i]; st.save(); build(); })
+                .setNegativeButton(L.t("Cancel"), null).show();
     }
 
     /** App Lock: an optional extra, one tap away from the home screen. */

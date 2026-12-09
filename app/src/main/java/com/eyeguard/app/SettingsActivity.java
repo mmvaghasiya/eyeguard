@@ -113,12 +113,8 @@ public final class SettingsActivity extends Activity {
         LinearLayout pr = Ui.card(this, body);
         Ui.note(this, pr, "Camera pictures are checked on this phone and thrown away straight away. Nothing is uploaded. "
                 + "Faces are saved only as anonymous number codes, never as photos.");
-        Ui.row(this, pr, Ui.icon(this, "\u2709\uFE0F", Ui.BLUE_SOFT, 40), "Help & support", "support.scankar@gmail.com", null, v -> {
-            try {
-                startActivity(new android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:support.scankar@gmail.com"))
-                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Eye Safe Kids help (" + Updater.installedName(this) + ")"));
-            } catch (Exception ignored) {}
-        });
+        Ui.row(this, pr, Ui.icon(this, "\u2709\uFE0F", Ui.BLUE_SOFT, 40), "Report a problem",
+                "Sends us your phone model and settings so we can fix it (no photos)", null, v -> Support.report(this));
         Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCC4", Ui.BLUE_SOFT, 40), "Privacy policy", null, null, v -> HelpActivity.openUrl(this, Legal.PRIVACY_URL));
         Ui.row(this, pr, Ui.icon(this, "\uD83D\uDCDC", Ui.BLUE_SOFT, 40), "Terms of use", null, null, v -> HelpActivity.openUrl(this, Legal.TERMS_URL));
         Ui.row(this, pr, Ui.icon(this, "\uD83D\uDDD1\uFE0F", Ui.DANGER_SOFT, 40), "Delete all data",

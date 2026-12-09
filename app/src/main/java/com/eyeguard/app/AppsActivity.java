@@ -98,6 +98,11 @@ public final class AppsActivity extends Activity {
                     v -> Perms.request(this, Perms.USAGE));
         }
         if (!st.onlyChosenApps) return;
+        Ui.divider(this, top);
+        Ui.switchRow(this, top, "✨", Ui.BLUE_SOFT, "Add apps used a lot automatically",
+                st.autoAddApps ? L.f("On · an app used over %d minutes in a day is added (never ones you switched off)", st.autoAddMinutes)
+                        : L.t("Off · only the apps you chose"),
+                st.autoAddApps, (s, on) -> { st.autoAddApps = on; st.save(); build(); });
 
         listCard(body);
     }
@@ -193,6 +198,7 @@ public final class AppsActivity extends Activity {
             iv.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
             final Switch sw = Ui.toggle(this, set.contains(a.pkg), (s, v) -> {
                 if (v) set.add(a.pkg); else set.remove(a.pkg);
+                if (!lockMode) { if (v) st.removedApps.remove(a.pkg); else st.removedApps.add(a.pkg); }
                 st.save();
                 int n = 0;
                 for (App x : apps) if (set.contains(x.pkg)) n++;

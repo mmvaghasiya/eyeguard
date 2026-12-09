@@ -63,12 +63,7 @@ public final class HelpActivity extends Activity {
                     v -> answer.setVisibility(answer.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
             c.addView(answer);
         }
-        Ui.button(this, body, "Email support", true, v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support.scankar@gmail.com"))
-                        .putExtra(Intent.EXTRA_SUBJECT, "Eye Safe Kids help (" + Updater.installedName(this) + ")"));
-            } catch (Exception ignored) {}
-        });
+        Ui.button(this, body, "Report a problem", true, v -> Support.report(this));
         Ui.button(this, body, "Privacy policy", false, v -> openUrl(this, Legal.PRIVACY_URL));
         Ui.button(this, body, "Terms of use", false, v -> openUrl(this, Legal.TERMS_URL));
     }

@@ -218,6 +218,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             if (!running) return;
             try {
                 watchdog();
+                long t = SystemClock.elapsedRealtime();
+                if (t - lastAutoApps > AutoApps.CHECK_EVERY_MS && ForegroundApp.allowed(GuardService.this)) {
+                    lastAutoApps = t;
+                    AutoApps.check(GuardService.this, store);
+                }
                 updateCamera();
             } catch (Throwable t) {
                 resetAll();   // never leave the phone stuck behind a warning
@@ -256,6 +261,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     /** True only while one of the chosen apps is in front (or when the parent chose "every app"). */
     private AppLock lock;
+    private long lastAutoApps = -AutoApps.CHECK_EVERY_MS + 60_000L;   // first check a minute after start
     private volatile boolean lockUp;
 
     private boolean appOk() {
