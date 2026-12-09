@@ -25,7 +25,7 @@ import java.net.URL;
  */
 public final class Updater {
     public static final String BASE = "https://github.com/mmvaghasiya/eyeguard-releases/releases/download/latest/";
-    private static final long EVERY_MS = 6L * 3600 * 1000;
+    private static final long EVERY_MS = 3L * 3600 * 1000;
     private static volatile boolean busy;
     public static volatile String lastMessage = "";
 
@@ -127,6 +127,8 @@ public final class Updater {
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName(c.getPackageName());
         if (silent && Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        // Android 14+: become the app's update owner, so later updates install with no tap at all
+        if (silent && Build.VERSION.SDK_INT >= 34) p.setRequestUpdateOwnership(true);
         int id = pi.createSession(p);
         try (PackageInstaller.Session s = pi.openSession(id)) {
             try (OutputStream out = s.openWrite("base.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
@@ -147,17 +149,36 @@ public final class Updater {
         }
     }
 
-    /** Receives the install result; shows Android's confirm screen when it must be tapped once. */
+    private static void askToInstall(Context c, Intent confirm) {
+        try {
+            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26)
+                nm.createNotificationChannel(new android.app.NotificationChannel("update", "App updates", android.app.NotificationManager.IMPORTANCE_HIGH));
+            PendingIntent pi = PendingIntent.getActivity(c, 11, confirm, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "update") : new android.app.Notification.Builder(c);
+            b.setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle(L.t("Eye Safe Kids update ready"))
+                    .setContentText(L.t("Tap to install. After this once, updates install by themselves."))
+                    .setContentIntent(pi).setAutoCancel(true);
+            nm.notify(10, b.build());
+            lastMessage = L.t("Update downloaded · tap the notification to install it.");
+        } catch (Exception ignored) {}
+    }
+
+    /** Receives the install result; asks for the one tap Android may require. */
     public static final class Result extends BroadcastReceiver {
         @Override
         public void onReceive(Context c, Intent i) {
             int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                // Android wants one tap (only until Eye Safe Kids has installed an update itself once;
+                // after that, updates install silently). A notification, so a child can't cancel it
+                // by accident in the middle of a video.
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) {
-                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { c.startActivity(confirm); } catch (Exception ignored) {}
-                }
+                if (confirm != null) askToInstall(c, confirm);
+            } else if (st == PackageInstaller.STATUS_SUCCESS) {
+                lastMessage = "";
             } else if (st != PackageInstaller.STATUS_SUCCESS) {
                 lastMessage = "Update failed: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             }

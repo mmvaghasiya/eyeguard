@@ -17,6 +17,7 @@ import com.eyeguard.app.guard.GuardService;
 public final class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
+        UpdateJob.schedule(c);
         if (!Store.get(c).wantRunning) return;
         boolean started = false;
         if (Settings.canDrawOverlays(c)) {

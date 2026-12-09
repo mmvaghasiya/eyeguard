@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
         // always on: if it should run and isn't, start it again
         if (st.wantRunning && Perms.ok(this, Perms.CAMERA)) GuardService.start(this);   // also renews camera access
         Updater.maybeCheck(this);
+        UpdateJob.schedule(this);
         build();
         h.postDelayed(this::build, 700); // pick up the service status
     }

@@ -158,6 +158,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             try { ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {}
             getSharedPreferences("eyeguard", MODE_PRIVATE).edit().putBoolean("mutedByUs", false).apply();
         }
+        com.eyeguard.app.UpdateJob.schedule(this);
         fg = new ForegroundApp(this);
         lock = new AppLock(this, store);
         updateCamera();
