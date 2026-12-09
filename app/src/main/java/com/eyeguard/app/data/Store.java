@@ -50,6 +50,14 @@ public final class Store {
     public final java.util.Set<String> lockedApps = new java.util.LinkedHashSet<>();
     /** false = the parent PIN opens a locked app; true = a parent's face opens it too (PIN still works). */
     public boolean lockParentFace = false;
+    /** Per app: how a locked app opens. Missing = the general setting above. */
+    public static final int LOCK_PIN = 0, LOCK_FACE_OR_PIN = 1, LOCK_FACE_ONLY = 2;
+    public final java.util.Map<String, Integer> lockModes = new java.util.HashMap<>();
+
+    public int lockModeFor(String pkg) {
+        Integer m = lockModes.get(pkg);
+        return m != null ? m : (lockParentFace ? LOCK_FACE_OR_PIN : LOCK_PIN);
+    }
     /** Best balance: battery stays low, and a face near the limit switches to non-stop checking. */
     public static final int DEFAULT_CHECK_SEC = 15;
     /** Popular video, social and game apps, ticked by default when installed. */
@@ -110,6 +118,12 @@ public final class Store {
             for (int i = 0; i < ra.length(); i++) removedApps.add(ra.getString(i));
         } catch (Exception ignored) {}
         lockParentFace = sp.getBoolean("lockParentFace", false);
+        lockModes.clear();
+        try {
+            JSONObject lm = new JSONObject(sp.getString("lockModes", "{}"));
+            java.util.Iterator<String> it = lm.keys();
+            while (it.hasNext()) { String k = it.next(); lockModes.put(k, lm.getInt(k)); }
+        } catch (Exception ignored) {}
         lockedApps.clear();
         try {
             JSONArray la = new JSONArray(sp.getString("lockedApps", "[]"));
@@ -182,6 +196,7 @@ public final class Store {
                     .putInt("autoAddMinutes", autoAddMinutes)
                     .putString("removedApps", new JSONArray(removedApps).toString())
                     .putBoolean("lockParentFace", lockParentFace)
+                    .putString("lockModes", new JSONObject(lockModes).toString())
                     .putString("lockedApps", new JSONArray(lockedApps).toString())
                     .putString("apps", new JSONArray(apps).toString())
                     .putBoolean("wantRunning", wantRunning)

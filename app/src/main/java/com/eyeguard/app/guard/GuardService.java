@@ -126,7 +126,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             nm.createNotificationChannel(ch);
         }
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, note("Protecting eyes"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+            if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE_ID, note("Protecting eyes"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
             else startForeground(NOTE_ID, note("Protecting eyes"));
         } catch (Exception e) {
             status = "Could not start: open Eye Safe Kids and tap Start";
@@ -153,6 +153,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         registerReceiver(screenReceiver, f);
         screenOn = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
         startCoverSensors();
+        // never leave the phone muted (e.g. if protection was stopped while a warning was showing)
+        if (getSharedPreferences("eyeguard", MODE_PRIVATE).getBoolean("mutedByUs", false)) {
+            try { ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {}
+            getSharedPreferences("eyeguard", MODE_PRIVATE).edit().putBoolean("mutedByUs", false).apply();
+        }
         fg = new ForegroundApp(this);
         lock = new AppLock(this, store);
         updateCamera();
@@ -168,7 +173,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             // Started again while Eye Safe Kids is on screen: renew the foreground start so Android
             // gives the camera back, and restart the camera if it had been refused.
             try {
-                if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE_ID, note(status.isEmpty() ? "Protecting eyes" : status), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+                if (Build.VERSION.SDK_INT >= 30) startForeground(NOTE_ID, note(status.isEmpty() ? "Protecting eyes" : status), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
             } catch (Exception ignored) {}
             if (failures > 0 && camera != null) { failures = 0; session++; if (camera.isRunning()) camera.stop(); }
             main.post(this::updateCamera);
@@ -302,7 +307,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         boolean spot = store.checkEverySec > 0;
         if (app && spot && checkUntil < now && nextCheckAt > 0 && now >= nextCheckAt) checkUntil = now + CHECK_WINDOW_MS;
         boolean want = (app && (!spot || now < checkUntil || now < stayOnUntil || state != NONE))
-                || (lockUp && lock.wantsCamera());
+                || (screenOn && !paused && lock != null && lock.wantsCamera());
 
         if (screenOn && !paused && !licensed) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
         if (want && !camera.isRunning()) {
@@ -422,6 +427,17 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             for (ProximityJudge.Seen sn : r.seen)
                 if (sn.recognised && sn.person != null) { final com.eyeguard.app.data.Person pp = sn.person; main.post(() -> lock.faceSeen(pp)); }
             return;
+        }
+        if (lock != null && lock.rechecking()) {
+            // "My face only" app is open: is it still the parent?
+            boolean parent = false, other = false;
+            for (ProximityJudge.Seen sn : r.seen) {
+                if (sn.ignored && "Not a face".equals(sn.label)) continue;
+                if (sn.recognised && sn.person != null && sn.person.parent) parent = true;
+                else if (sn.recognised) other = true;
+            }
+            final boolean fp = parent, fo = other;
+            main.post(() -> lock.recheckSeen(fp, fo));
         }
         if (r.worst != null && r.worstRatio < 1.25f) nearFrames++; else if (!faces.isEmpty()) nearFrames = 0;
         if (r.worst != null && r.worstRatio < 1.25f) { lastNearAt = now; lastNearRules = r.worst.rules; lastNearWho = r.worst.who; }
@@ -796,7 +812,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         releaseAudio();
     }
 
-    private boolean pausedPlayback;
+    private boolean pausedPlayback, mutedByUs;
 
     /**
      * Pauses whatever is playing behind the warning: the "pause" media button (YouTube, Netflix,
@@ -808,6 +824,14 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         pausedPlayback = am.isMusicActive();
         if (pausedPlayback) mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE);
+        // Games and apps that ignore "pause" are muted instead, until the screen comes back.
+        try {
+            if (!am.isStreamMute(AudioManager.STREAM_MUSIC)) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+                mutedByUs = true;
+                getSharedPreferences("eyeguard", MODE_PRIVATE).edit().putBoolean("mutedByUs", true).apply();
+            }
+        } catch (Exception ignored) {}
         focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -820,6 +844,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         am.abandonAudioFocusRequest(focusReq);
         focusReq = null;
+        if (mutedByUs) {
+            try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {}
+            mutedByUs = false;
+            getSharedPreferences("eyeguard", MODE_PRIVATE).edit().putBoolean("mutedByUs", false).apply();
+        }
         if (pausedPlayback && !am.isMusicActive()) mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
         pausedPlayback = false;
     }

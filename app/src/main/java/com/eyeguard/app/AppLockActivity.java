@@ -83,12 +83,37 @@ public final class AppLockActivity extends Activity {
         Ui.note(this, who, st.lockParentFace
                 ? L.t("When a locked app opens, the camera looks for a parent's face for a moment. Anyone else sees the lock screen and needs the PIN.")
                 : L.t("Everyone sees the lock screen. Type the parent PIN to open the app."));
-        if (st.lockParentFace) {
+        boolean anyFace = st.lockParentFace;
+        for (String pk : st.lockedApps) if (st.lockModeFor(pk) != Store.LOCK_PIN) anyFace = true;
+        if (anyFace) {
             int n = parentsWithFace();
             Ui.divider(this, who);
             Ui.row(this, who, Ui.icon(this, n > 0 ? "✅" : "⚠️", Ui.WARN_SOFT, 40),
                     n > 0 ? L.f("%d parents can open by face", n) : L.t("Add a parent's face"),
                     n > 0 ? L.t("Add another parent") : L.t("Required for opening by face"), null, v -> addParent());
+        }
+        // ---- each app can have its own rule
+        if (!st.lockedApps.isEmpty()) {
+            Ui.section(this, body, "Each app");
+            LinearLayout ea = Ui.card(this, body);
+            Ui.note(this, ea, "Tap an app to choose how it opens. 'My face only' suits banking and payment apps: no PIN can open it, "
+                    + "and if someone else is using it, it locks again.");
+            android.content.pm.PackageManager pm = getPackageManager();
+            for (String pkg : st.lockedApps) {
+                String name;
+                android.graphics.drawable.Drawable icon = null;
+                try {
+                    android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                    name = String.valueOf(pm.getApplicationLabel(ai));
+                    icon = pm.getApplicationIcon(ai);
+                } catch (Exception e) { continue; }   // uninstalled
+                Ui.divider(this, ea);
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                if (icon != null) iv.setImageDrawable(icon);
+                iv.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+                final String p = pkg, n = name;
+                Ui.row(this, ea, iv, name, modeLabel(st.lockModeFor(pkg)), null, v -> pickMode(p, n));
+            }
         }
         Ui.note(this, body, "An unlocked app stays open until the phone is locked, or until it has been left for more than 3 minutes "
                 + "(a quick switch to messages for an OTP does not ask again).");
@@ -121,6 +146,23 @@ public final class AppLockActivity extends Activity {
                     .setPositiveButton(L.t("Clear"), (d, w) -> { LockLog.clear(this); build(); })
                     .setNegativeButton(L.t("Cancel"), null).show());
         }
+    }
+
+    private static String modeLabel(int m) {
+        return m == Store.LOCK_FACE_ONLY ? L.t("🔐 My face only") : m == Store.LOCK_FACE_OR_PIN ? L.t("🙂 Face or PIN") : L.t("🔢 PIN");
+    }
+
+    private void pickMode(String pkg, String name) {
+        String[] opts = {L.t("🔢 Parent PIN"), L.t("🙂 Parent's face or PIN"), L.t("🔐 My face only (no PIN; locks again if someone else uses it)")};
+        new AlertDialog.Builder(this).setTitle(name).setItems(opts, (d, i) -> {
+            st.lockModes.put(pkg, i);
+            st.save();
+            if (i != Store.LOCK_PIN && parentsWithFace() == 0) {
+                new AlertDialog.Builder(this).setMessage(L.t("Add your face first: tap 'Add a parent's face', then scan your face."))
+                        .setPositiveButton(L.t("Add now"), (d2, w) -> addParent()).setNegativeButton(L.t("Later"), null).show();
+            }
+            build();
+        }).setNegativeButton(L.t("Cancel"), null).show();
     }
 
     private void addParent() {

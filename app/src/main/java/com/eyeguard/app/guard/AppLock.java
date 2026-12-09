@@ -51,10 +51,50 @@ final class AppLock {
         wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
     }
 
+    private int shownMode;
+    // "My face only" apps keep checking who is there while open (a few seconds every ~20 s)
+    private static final long RECHECK_EVERY_MS = 20_000L, RECHECK_WINDOW_MS = 3_500L;
+    private String recheckPkg;
+    private long recheckUntil, nextRecheckAt;
+    private int strangerStrikes;
+    private boolean parentSeenThisCheck, otherSeenThisCheck;
+
     boolean showing() { return view != null; }
 
-    /** The camera is needed only while a lock screen is up and parents may open apps by face. */
-    boolean wantsCamera() { return view != null && st.lockParentFace; }
+    /** The camera is needed while a lock screen that a face can open is up, or during a face-only check. */
+    boolean wantsCamera() {
+        if (view != null) return shownMode != Store.LOCK_PIN;
+        return recheckPkg != null && SystemClock.elapsedRealtime() < recheckUntil;
+    }
+
+    boolean rechecking() { return view == null && recheckPkg != null && SystemClock.elapsedRealtime() < recheckUntil; }
+
+    /** During a face-only check: what the camera saw in one picture. */
+    void recheckSeen(boolean parent, boolean other) {
+        if (parent) parentSeenThisCheck = true;
+        if (other) otherSeenThisCheck = true;
+    }
+
+    private void recheckTick(String pkg, long now) {
+        boolean faceOnlyOpen = pkg != null && unlocked.contains(pkg) && st.lockModeFor(pkg) == Store.LOCK_FACE_ONLY && st.appLockOn;
+        if (!faceOnlyOpen) { recheckPkg = null; strangerStrikes = 0; return; }
+        if (!pkg.equals(recheckPkg)) { recheckPkg = pkg; nextRecheckAt = now + RECHECK_EVERY_MS; strangerStrikes = 0; return; }
+        if (recheckUntil > 0 && now >= recheckUntil) {           // a check just ended
+            recheckUntil = 0;
+            if (otherSeenThisCheck && !parentSeenThisCheck) strangerStrikes++; else if (parentSeenThisCheck) strangerStrikes = 0;
+            if (strangerStrikes >= 2) {                           // someone else is using it: lock again
+                unlocked.remove(pkg);
+                strangerStrikes = 0;
+                recheckPkg = null;
+                return;
+            }
+        }
+        if (now >= nextRecheckAt && recheckUntil == 0) {
+            parentSeenThisCheck = otherSeenThisCheck = false;
+            recheckUntil = now + RECHECK_WINDOW_MS;
+            nextRecheckAt = now + RECHECK_EVERY_MS;
+        }
+    }
 
     /** Called with the app in front, a few times a second. Returns true while a lock screen is up. */
     boolean onForeground(String pkg) {
@@ -67,6 +107,7 @@ final class AppLock {
             Long t = lastInFront.get(p);
             if (!p.equals(pkg) && (t == null || now - t > AWAY_MS)) it.remove();
         }
+        recheckTick(pkg, now);
         boolean need = st.appLockOn && pkg != null && !pkg.isEmpty() && st.lockedApps.contains(pkg) && !unlocked.contains(pkg);
         if (need) {
             if (!pkg.equals(shownPkg)) show(pkg);
@@ -85,7 +126,7 @@ final class AppLock {
     /** A face was recognised while the lock screen is up. */
     void faceSeen(Person p) {
         if (view == null || p == null) return;
-        if (p.parent && st.lockParentFace) {
+        if (p.parent && shownMode != Store.LOCK_PIN) {
             LockLog.add(c, shownPkg, shownName, p.name, LockLog.PARENT_FACE);
             open();
         } else if (!whoLogged) {
@@ -100,6 +141,7 @@ final class AppLock {
         hide();
         shownPkg = pkg;
         shownName = label(pkg);
+        shownMode = st.lockModeFor(pkg);
         whoLogged = wrongLogged = false;
         pin.setLength(0);
         LockLog.add(c, pkg, shownName, "", LockLog.BLOCKED);
@@ -113,14 +155,15 @@ final class AppLock {
 
         text(box, "🔒", 54, Color.WHITE, false);
         text(box, L.f("%s is locked", shownName), 24, Color.WHITE, true);
-        text(box, st.lockParentFace ? L.t("A parent can open it by looking at the camera, or with the parent PIN.")
+        text(box, shownMode == Store.LOCK_FACE_ONLY ? L.t("Only a parent can open it, by looking at the camera.")
+                : shownMode == Store.LOCK_FACE_OR_PIN ? L.t("A parent can open it by looking at the camera, or with the parent PIN.")
                 : L.t("Ask a parent to enter the PIN."), 15, 0xFFB8CCCF, false);
         dots = text(box, "", 30, Color.WHITE, true);
         dots.setLetterSpacing(0.4f);
         status = text(box, "", 14, 0xFFFFB4A8, false);
 
         String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓"};
-        for (int r = 0; r < 4; r++) {
+        for (int r = 0; r < (shownMode == Store.LOCK_FACE_ONLY ? 0 : 4); r++) {
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER);
             for (int k = 0; k < 3; k++) {

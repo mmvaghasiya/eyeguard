@@ -33,7 +33,8 @@ public final class Updater {
 
     public static long installedVersion(Context c) {
         try {
-            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode();
+            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;   // Android 8 has no getLongVersionCode
         } catch (Exception e) {
             return 0;
         }
