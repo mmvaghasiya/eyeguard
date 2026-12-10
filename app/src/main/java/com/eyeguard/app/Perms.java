@@ -87,11 +87,25 @@ public final class Perms {
                     a.startActivity(i);
                     break;
                 }
-                case BATTERY: a.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); break;
+                case BATTERY:
+                    // Straight to Eye Safe Kids, never the list of all apps:
+                    // APK edition: Android's one-tap "Allow" pop-up; Play edition: our App info page.
+                    if (declares(a, "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")) {
+                        try {
+                            a.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse(pkg)));
+                            break;
+                        } catch (Exception ignored) {}
+                    }
+                    android.widget.Toast.makeText(a, L.t("Tap 'Battery', then choose 'Unrestricted'"), android.widget.Toast.LENGTH_LONG).show();
+                    openAppInfo(a);
+                    break;
                 case UPDATES: a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse(pkg))); break;
                 case USAGE:
                     try { a.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse(pkg))); }
-                    catch (Exception e) { a.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+                    catch (Exception e) {
+                        android.widget.Toast.makeText(a, L.t("Find Eye Safe Kids in the list and switch it on"), android.widget.Toast.LENGTH_LONG).show();
+                        a.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                    }
                     break;
             }
         } catch (Exception e) {
@@ -103,5 +117,14 @@ public final class Perms {
         try {
             a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName())));
         } catch (Exception ignored) {}
+    }
+
+    /** Whether this edition of the app asks for a permission (some are only in the APK edition). */
+    static boolean declares(Context c, String perm) {
+        try {
+            String[] req = c.getPackageManager().getPackageInfo(c.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+            if (req != null) for (String r : req) if (perm.equals(r)) return true;
+        } catch (Exception ignored) {}
+        return false;
     }
 }
