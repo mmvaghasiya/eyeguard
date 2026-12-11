@@ -231,6 +231,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     lastAutoApps = t;
                     AutoApps.check(GuardService.this, store);
                 }
+                if (t - lastWeekly > 15 * 60 * 1000L) { lastWeekly = t; WeeklySummary.maybeSend(GuardService.this, store); }
                 updateCamera();
             } catch (Throwable t) {
                 com.eyeguard.app.data.ErrorLog.record("protection loop", t);
@@ -243,6 +244,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     /** Stops everything and clears any warning; the next poll starts again cleanly if it should. */
     private void resetAll() {
         session++;
+        gentleUntil = 0;
+        hideGentle();
         if (camera != null && camera.isRunning()) camera.stop();
         if (state != NONE) endBlock(SystemClock.elapsedRealtime());
         state = NONE;
@@ -270,6 +273,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     /** True only while one of the chosen apps is in front (or when the parent chose "every app"). */
     private AppLock lock;
+    private long lastWeekly;
     private long lastAutoApps = -AutoApps.CHECK_EVERY_MS + 60_000L;   // first check a minute after start
     private volatile boolean lockUp;
 
@@ -336,6 +340,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (!want) {
             if (state != NONE) endBlock(now);
             hideOverlay();
+            if (gentleUntil > 0) { gentleUntil = 0; hideGentle(); }
             if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
             else if (!screenOn) setStatus("Sleeping (screen off)");
             else if (licensed && usageMissing) setStatus("Waiting · allow 'Usage access' in Eye Safe Kids to start");
@@ -473,9 +478,18 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     float within = 1f - 0.1f * darkness;
                     boolean sure = (closeStreak >= need && r.worstRatio < within)
                             || (darkness < 0.3f && store.sensitivity >= 2 && r.worstRatio < 0.8f);
-                    if (sure) startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
+                    if (sure) {
+                        // Gentle first warning: a 3-second "move back" countdown on a dimmed screen. Moving
+                        // back in time cancels it; otherwise the screen goes dark. Not repeated within 2 min.
+                        if (store.gentleFirst && now - lastGentleAt > 120_000L) {
+                            if (gentleUntil == 0) { gentleUntil = now + 3000; main.post(this::showGentle); }
+                            else if (now >= gentleUntil) { gentleUntil = 0; lastGentleAt = now; main.post(this::hideGentle); startBlock(CLOSE, r.worst.rules, r.worst.who, now, r); }
+                            else { final int left = (int) ((gentleUntil - now + 999) / 1000); main.post(() -> updateGentle(left)); }
+                        } else startBlock(CLOSE, r.worst.rules, r.worst.who, now, r);
+                    }
                 } else {
                     closeStreak = 0;
+                    if (gentleUntil > 0 && !faces.isEmpty()) { gentleUntil = 0; lastGentleAt = now; main.post(this::hideGentle); }  // moved back in time
                     if (store.strict && faces.isEmpty() && nearFrames >= 2 && lastNearRules != null && now - lastNearAt < 1500) {
                         // A face that was at the edge of "too close" slipped out of view (moved even closer,
                         // or the phone was tilted away from it): keep the eyes protected.
@@ -557,6 +571,43 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private Rules rulesOf(String who) {
         com.eyeguard.app.data.Person p = store.find(who);
         return p != null ? p.rules : store.everyone;
+    }
+
+    // ------------------------------------------------------------------ gentle first warning
+    private volatile long gentleUntil, lastGentleAt;
+    private View gentleView;
+    private TextView gentleCount;
+
+    private void showGentle() {
+        if (gentleView != null || !Settings.canDrawOverlays(this)) return;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(0xAA000000);   // dimmed, video still visible behind
+        box.addView(text("✋", 56, Color.WHITE));
+        box.addView(text(com.eyeguard.app.L.t("Please move the phone back"), 26, Color.WHITE));
+        gentleCount = text("3", 64, 0xFF8FE3CF);
+        box.addView(gentleCount);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        try { ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(box, lp); gentleView = box; } catch (Exception ignored) {}
+    }
+
+    private void updateGentle(int left) {
+        if (gentleView == null) showGentle();
+        if (gentleCount != null) gentleCount.setText(String.valueOf(Math.max(1, left)));
+    }
+
+    private void hideGentle() {
+        if (gentleView != null) {
+            try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(gentleView); } catch (Exception ignored) {}
+        }
+        gentleView = null;
+        gentleCount = null;
     }
 
     // ------------------------------------------------------------------ dark room reminder

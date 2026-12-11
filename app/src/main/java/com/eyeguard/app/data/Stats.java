@@ -70,6 +70,23 @@ public final class Stats {
         } catch (Exception ignored) {}
     }
 
+    /** {times too close, ms blocked, ms watching} added up over the last 7 days (today included). */
+    public synchronized long[] week(String id) {
+        flush();
+        long[] sum = new long[3];
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        SimpleDateFormat f = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        for (int i = 0; i < 7; i++) {
+            try {
+                JSONObject o = new JSONObject(sp.getString("stats_" + f.format(cal.getTime()), "{}"));
+                org.json.JSONArray a = o.optJSONArray(id);
+                if (a != null) for (int k = 0; k < 3; k++) sum[k] += a.getLong(k);
+            } catch (Exception ignored) {}
+            cal.add(java.util.Calendar.DAY_OF_MONTH, -1);
+        }
+        return sum;
+    }
+
     public static String minutes(long ms) {
         long m = ms / 60000;
         return m >= 60 ? com.eyeguard.app.L.f("%d h %d min", m / 60, m % 60) : com.eyeguard.app.L.f("%d min", m);

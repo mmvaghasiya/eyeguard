@@ -62,7 +62,9 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
     private final List<Float> eyeAngles = new ArrayList<>(), faceAngles = new ArrayList<>(), mouthAngles = new ArrayList<>();
     private volatile boolean measuring;
     private long measureStart;
-    private float calibFt = 1.0f;
+    /** Long side of an A4 sheet (29.7 cm): a ruler every home has. */
+    private static final float A4_FT = 29.7f / 30.48f;
+    private float calibFt = A4_FT;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -106,9 +108,9 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
             info.setText(L.f("Only %s in view. Look at the screen and slowly turn the head a little left, right, up and down.", person.name));
             action.setText(L.t("Start scan"));
         } else {
-            big.setText(L.f("Calibrate %s", person.name));
+            big.setText(L.f("Measure %s's distance", person.name));
             setCalibInfo();
-            action.setText(L.f("I'm holding it at %s ft — measure", Ui.ft(calibFt)));
+            action.setText(L.t("Measure now"));
         }
         cam = new FrontCamera(this, this);
         try {
@@ -119,12 +121,19 @@ public final class CameraActivity extends Activity implements FrontCamera.Listen
     }
 
     private void setCalibInfo() {
-        info.setText(L.f("1. Measure %s ft (%d cm) from %s's eyes to the phone screen with a tape or ruler.\n2. Hold the phone there, looking straight at the screen.\n3. Tap the button and stay still for 3 seconds.\nTap here to use a different distance.",
-                Ui.ft(calibFt), Math.round(calibFt * 30.48f), person.name));
-        info.setOnClickListener(v -> Ui.askNumber(this, "Distance you will hold the phone (ft)", "e.g. 1 or 1.5", calibFt, x -> {
+        if (Math.abs(calibFt - A4_FT) < 0.001f) {
+            // Easy way: a sheet of A4 paper (or a school notebook page) is the distance ruler
+            info.setText(L.f("Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n"
+                    + "2. Put the paper's long side between the nose and the screen, touching both.\n"
+                    + "3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\n"
+                    + "No A4 paper? Tap here to use a tape or ruler instead.", person.name));
+        } else {
+            info.setText(L.f("1. Measure %s ft (%d cm) from %s's eyes to the phone screen with a tape or ruler.\n2. Hold the phone there, looking straight at the screen.\n3. Tap Measure now and stay still for 3 seconds.\nTap here to use a different distance.",
+                    Ui.ft(calibFt), Math.round(calibFt * 30.48f), person.name));
+        }
+        info.setOnClickListener(v -> Ui.askNumber(this, "Distance you will hold the phone (ft)", "e.g. 1 or 1.5", 1.0f, x -> {
             calibFt = Math.max(0.5f, Math.min(4f, x));
             setCalibInfo();
-            action.setText(L.f("I'm holding it at %s ft — measure", Ui.ft(calibFt)));
         }));
     }
 

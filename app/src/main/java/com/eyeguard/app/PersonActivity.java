@@ -196,7 +196,7 @@ public final class PersonActivity extends Activity {
                     });
             Ui.divider(this, f);
             Ui.row(this, f, Ui.icon(this, "📐", Ui.PRIMARY_SOFT, 44),
-                    p.calibrated() ? "Distance calibrated ✓" : "Calibrate distance",
+                    p.calibrated() ? "Distance measured ✓" : "Easy distance check (A4 paper)",
                     p.calibrated() ? L.t("Tap to measure again") : L.f("Recommended: makes distance accurate for %s", p.name), null,
                     v -> startActivity(new Intent(this, CameraActivity.class).putExtra("mode", CameraActivity.MODE_CALIBRATE).putExtra("id", p.id)));
         }

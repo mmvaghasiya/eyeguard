@@ -13,7 +13,7 @@ import java.util.Locale;
 public final class License {
     /** Switch on once the Razorpay licence server is running. */
     public static final boolean PAYMENTS_LIVE = false;
-    public static final int TRIAL_DAYS = 14;
+    public static final int TRIAL_DAYS = 30;
     private static final long DAY = 24L * 3600 * 1000;
 
     public static final class Plan {
@@ -37,13 +37,18 @@ public final class License {
         return c.getApplicationContext().getSharedPreferences("eyeguard_license", Context.MODE_PRIVATE);
     }
 
-    /** Trial clock: starts at first use; never runs backwards if the phone's date is changed. */
+    /**
+     * Trial clock: starts the first time the app runs with payments switched on (so everyone who
+     * installed during early access also gets the full trial after launch); never runs backwards if
+     * the phone's date is changed. While payments are off, nothing counts.
+     */
     private static long usedMs(Context c) {
+        if (!PAYMENTS_LIVE) return 0;
         SharedPreferences sp = sp(c);
         long now = System.currentTimeMillis();
-        long start = sp.getLong("trialStart", 0);
+        long start = sp.getLong("trialStart2", 0);
         long maxSeen = Math.max(now, sp.getLong("maxSeen", 0));
-        if (start == 0) { start = now; sp.edit().putLong("trialStart", start).apply(); }
+        if (start == 0) { start = now; sp.edit().putLong("trialStart2", start).apply(); }
         sp.edit().putLong("maxSeen", maxSeen).apply();
         return Math.max(0, maxSeen - start);
     }
@@ -66,7 +71,7 @@ public final class License {
     public static String statusLine(Context c) {
         if (paid(c)) return com.eyeguard.app.L.t("Premium active until") + " " + java.text.DateFormat.getDateInstance().format(new java.util.Date(paidUntil(c)));
         int d = trialDaysLeft(c);
-        if (!PAYMENTS_LIVE) return d > 0 ? com.eyeguard.app.L.f("Free trial · %d days left (early access: free)", d) : com.eyeguard.app.L.t("Early access · free for now");
+        if (!PAYMENTS_LIVE) return com.eyeguard.app.L.f("Early access · free for now · %d days free after launch", TRIAL_DAYS);
         return d > 0 ? com.eyeguard.app.L.f("Free trial · %d days left", d) : com.eyeguard.app.L.t("Trial ended · choose a plan");
     }
 

@@ -1,0 +1,79 @@
+name: Translate
+
+# Translates all app texts into each language with Meta's open NLLB-200 model, keeping existing
+# translations, then commits the language files. Run by hand from the Actions tab (or by Claude).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  strings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect texts
+        run: |
+          cd app/src/main/java/com/eyeguard/app && python3 $GITHUB_WORKSPACE/tools/extract_strings.py $GITHUB_WORKSPACE/strings_en.json
+      - uses: actions/upload-artifact@v4
+        with: { name: strings, path: strings_en.json }
+
+  translate:
+    needs: strings
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: hi, nllb: hin_Deva }
+          - { app: gu, nllb: guj_Gujr }
+          - { app: mr, nllb: mar_Deva }
+          - { app: ta, nllb: tam_Taml }
+          - { app: te, nllb: tel_Telu }
+          - { app: kn, nllb: kan_Knda }
+          - { app: ml, nllb: mal_Mlym }
+          - { app: bn, nllb: ben_Beng }
+          - { app: pa, nllb: pan_Guru }
+          - { app: ur, nllb: urd_Arab }
+          - { app: es, nllb: spa_Latn }
+          - { app: pt, nllb: por_Latn }
+          - { app: fr, nllb: fra_Latn }
+          - { app: de, nllb: deu_Latn }
+          - { app: id, nllb: ind_Latn }
+          - { app: ar, nllb: arb_Arab }
+          - { app: ru, nllb: rus_Cyrl }
+          - { app: tr, nllb: tur_Latn }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: strings }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: nllb-600m
+      - name: Translate ${{ matrix.app }}
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers<5" sentencepiece
+          python tools/translate_nllb.py ${{ matrix.app }} ${{ matrix.nllb }} strings_en.json ${{ matrix.app }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: "lang-${{ matrix.app }}", path: "${{ matrix.app }}.json" }
+
+  commit:
+    needs: translate
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "lang-*", merge-multiple: true, path: langs }
+      - name: Commit language files
+        run: |
+          mkdir -p app/src/main/assets/i18n
+          cp langs/*.json app/src/main/assets/i18n/
+          git config user.name "translate-bot"
+          git config user.email "translate-bot@users.noreply.github.com"
+          git add app/src/main/assets/i18n
+          git commit -m "Translations: update app texts (NLLB-200)" || echo "no changes"
+          git push

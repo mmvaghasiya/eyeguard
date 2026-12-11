@@ -62,6 +62,11 @@ public final class SettingsActivity extends Activity {
         Ui.row(this, wp, Ui.icon(this, "📱", Ui.PRIMARY_SOFT, 44), "Apps to protect",
                 st.onlyChosenApps ? L.f("Only while one of %d chosen apps is open", st.apps.size()) : L.t("In every app"), null,
                 v -> startActivity(new Intent(this, AppsActivity.class)));
+        Ui.divider(this, wp);
+        Ui.switchRow(this, wp, "✋", Ui.BLUE_SOFT, "Gentle first warning",
+                st.gentleFirst ? L.t("On · a 3-second 'move back' countdown first, then the screen goes dark")
+                        : L.t("Off · the screen goes dark straight away"),
+                st.gentleFirst, (sw, on) -> { st.gentleFirst = on; st.save(); build(); });
         Ui.section(this, body, "App Lock");
         LinearLayout alk = Ui.card(this, body);
         Ui.row(this, alk, Ui.icon(this, st.appLockOn ? "🔒" : "🔓", Ui.PURPLE_SOFT, 44), "App Lock",

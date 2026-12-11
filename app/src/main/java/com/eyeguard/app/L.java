@@ -21,7 +21,9 @@ public final class L {
     public static final String[][] LANGS = {
             {"", "Phone language"}, {"en", "English"}, {"hi", "हिन्दी"}, {"gu", "ગુજરાતી"}, {"mr", "मराठी"},
             {"ta", "தமிழ்"}, {"te", "తెలుగు"}, {"kn", "ಕನ್ನಡ"}, {"bn", "বাংলা"}, {"es", "Español"},
+            {"ml", "മലയാളം"}, {"pa", "ਪੰਜਾਬੀ"}, {"ur", "اردو"},
             {"pt", "Português"}, {"fr", "Français"}, {"de", "Deutsch"}, {"id", "Bahasa Indonesia"}, {"ar", "العربية"},
+            {"ru", "Русский"}, {"tr", "Türkçe"},
     };
 
     private static Map<String, String> map = new HashMap<>();

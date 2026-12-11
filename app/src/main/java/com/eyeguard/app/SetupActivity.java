@@ -35,6 +35,7 @@ public final class SetupActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         st = Store.get(this);
+        registerBack();
         steps.add(LANGUAGE);
         steps.add(WELCOME);
         steps.add(CONSENT);
@@ -245,6 +246,17 @@ public final class SetupActivity extends Activity {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
             finish();
         });
+    }
+
+    private void registerBack() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        }
+    }
+
+    private void goBack() {
+        if (pos > 0) { pos--; asked = false; build(); } else finish();
     }
 
     @Override
