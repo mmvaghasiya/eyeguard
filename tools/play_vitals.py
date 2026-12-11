@@ -28,6 +28,9 @@ def main():
         "interval.startTime.year": (now - dt.timedelta(days=14)).year,
         "interval.startTime.month": (now - dt.timedelta(days=14)).month,
         "interval.startTime.day": (now - dt.timedelta(days=14)).day,
+        "interval.endTime.year": now.year,
+        "interval.endTime.month": now.month,
+        "interval.endTime.day": now.day,
         "pageSize": 50})
     if r.status_code != 200:
         out += ["**Could not read Play reports**", "", f"HTTP {r.status_code}: `{r.text[:600]}`", "",
