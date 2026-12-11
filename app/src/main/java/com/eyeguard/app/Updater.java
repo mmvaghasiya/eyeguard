@@ -91,6 +91,7 @@ public final class Updater {
                     msg = L.f("Installing version %s…", v.optString("versionName"));
                 }
             } catch (Exception e) {
+                com.eyeguard.app.data.ErrorLog.record("update check", e);
                 String why = e.getMessage() == null ? "" : e.getMessage();
                 if (why.length() > 90) why = why.substring(0, 90) + "…";
                 msg = L.t("Could not check for updates.") + " (" + e.getClass().getSimpleName() + (why.isEmpty() ? "" : ": " + why) + ")";

@@ -151,6 +151,7 @@ public final class FrontCamera {
             listener.onFrame(new YuvSource(img, currentRotation()), this);
         } catch (Throwable t) {
             android.util.Log.e("Eye Safe Kids", "frame", t);
+            com.eyeguard.app.data.ErrorLog.record("camera frame", t);
         } finally {
             img.close();
         }

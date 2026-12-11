@@ -36,7 +36,8 @@ public final class Support {
     }
 
     public static void report(Activity a) {
-        String body = L.t("What happened? (for example: no warning while watching YouTube)") + "\n\n\n\n---\n" + details(a);
+        String body = L.t("What happened? (for example: no warning while watching YouTube)") + "\n\n\n\n---\n" + details(a)
+                + "\n--- Recent errors ---\n" + com.eyeguard.app.data.ErrorLog.text(8);
         try {
             a.startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support.scankar@gmail.com"))
                     .putExtra(Intent.EXTRA_SUBJECT, "Eye Safe Kids problem report (" + Updater.installedName(a) + ")")

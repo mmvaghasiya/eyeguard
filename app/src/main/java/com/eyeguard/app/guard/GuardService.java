@@ -233,6 +233,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 }
                 updateCamera();
             } catch (Throwable t) {
+                com.eyeguard.app.data.ErrorLog.record("protection loop", t);
                 resetAll();   // never leave the phone stuck behind a warning
             }
             if (screenOn) main.postDelayed(this, store.appLockOn ? 350 : 1000);   // App Lock reacts at once
