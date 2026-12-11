@@ -15,7 +15,7 @@ todo = [s for s in en if s not in have]
 print(app_code, "existing", len(have), "to translate", len(todo), flush=True)
 
 # split into protected pieces and translatable text
-SEP = re.compile(r"(%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdf]|\n|[•·—–…→←✓✔⌫✋⚠️⭐🔒🔓🔐🙂🔢📱📏⏱️🌙🧭✨🛡️⏸️🔑👀🙈💡📋🏦🛒💬⚙️🧒✅⛔❗\U0001F300-\U0001FAFF☀-➿]+|\(\d+\)|\d+(?:\.\d+)?\s?(?:ft|cm|s|min|h|%)?)")
+SEP = re.compile(r"(%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdf]|\n|[•·—–…→←✓✔⌫✋⚠️⭐🔒🔓🔐🙂🔢📱📏⏱️🌙🧭✨🛡️⏸️🔑👀🙈💡📋🏦🛒💬⚙️🧒✅⛔❗\U0001F300-\U0001FAFF☀-➿]+|\(\d+\)|(?<![A-Za-z])\d+(?:\.\d+)?\s?(?:ft|cm|s|min|h|%)?(?![A-Za-z0-9]))")
 
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 import torch
