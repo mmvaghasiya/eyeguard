@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 Слишком близко. — Экрана затемнела",
 "🙂 Face or PIN": "🙂 Лицо или PIN",
 "🙂 Parent's face or PIN": "🙂 Лицо или PIN родителя",
-"🟢 Safe distance": "🟢 Безопасное расстояние"
+"🟢 Safe distance": "🟢 Безопасное расстояние",
+"During calls": "Во время звонков",
+"Easy distance check (A4 paper)": "Легкая проверка расстояния (бумага А4)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "Легкая проверка расстояния с помощью листа бумаги A4 (30 cm):\n1. %s держит телефон и смотрит на экран.\n2Положи длинную сторону бумаги между носом и экраном, касаясь обеих.\n3Убери бумагу, не двигаясь, нажми на \"Измерение сейчас\" и оставайся неподвижным. 3 В секунду.\nНажмите здесь, чтобы вместо этого использовать ленту или рулле.",
+"Off · no warnings while a call is on": "Отключаю . · никаких предупреждений, пока звонят",
+"On · keeps protecting during phone and video calls": "На · сохраняет защиту во время телефонных и видеозвонков",
+"Paused during the call": "Пауза во время звонка",
+"Waiting · another app is using the camera (video call or camera)": "Ждём · другое приложение использует камеру (видеозвонок или камеру)",
+"another app": "другое приложение",
+"checkEvery2": "ПроверьтеВсе2",
+"net.one97.paytm": "net.one97.Пайтм .",
+"protectInCalls": "защититьВызовы",
+"trialStart2": "ИсследованиеСторгать2"
 }

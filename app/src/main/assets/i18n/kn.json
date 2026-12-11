@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 ತುಂಬಾ ಹತ್ತಿರ — ಪರದೆಯು ಡಾರ್ಕ್ ಆಗುತ್ತದೆ",
 "🙂 Face or PIN": "🙂 ಮುಖ ಅಥವಾ ಪಿನ್",
 "🙂 Parent's face or PIN": "🙂 ಹೆತ್ತವರ ಮುಖ ಅಥವಾ ಪಿಐಎನ್",
-"🟢 Safe distance": "🟢 ಸುರಕ್ಷಿತ ದೂರ"
+"🟢 Safe distance": "🟢 ಸುರಕ್ಷಿತ ದೂರ",
+"During calls": "ಕರೆಗಳ ಸಮಯದಲ್ಲಿ",
+"Easy distance check (A4 paper)": "ಸುಲಭ ದೂರ ಪರಿಶೀಲನೆ (A4 ಪೇಪರ್)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "ಎ4 ಕಾಗದದ ಹಾಳೆಯೊಂದಿಗೆ ಸುಲಭ ದೂರ ಪರಿಶೀಲನೆ (30 cm):\n1. %s ಫೋನ್ ಹಿಡಿದುಕೊಂಡು ಪರದೆಯನ್ನು ನೋಡುತ್ತಾನೆ.\n2ಕಾಗದದ ಉದ್ದದ ಭಾಗವನ್ನು ಮೂಗು ಮತ್ತು ಪರದೆಯ ನಡುವೆ ಇರಿಸಿ, ಎರಡೂ ಸ್ಪರ್ಶಿಸಿ.\n3. ಕಾಗದವನ್ನು ಚಲಿಸದೆ ತೆಗೆದುಕೊಳ್ಳಿ, ಈಗ ಅಳತೆ ಟ್ಯಾಪ್ ಮಾಡಿ ಮತ್ತು ನಿಂತುಕೊಳ್ಳಿ 3 ಸೆಕೆಂಡುಗಳು.\nA4 ಪೇಪರ್ ಇಲ್ಲ? ಬದಲಿಗೆ ಟೇಪ್ ಅಥವಾ ರೂಲರ್ ಬಳಸಲು ಇಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ.",
+"Off · no warnings while a call is on": "ಆಫ್ · ಕರೆ ಮಾಡುವಾಗ ಯಾವುದೇ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ.",
+"On · keeps protecting during phone and video calls": "ಮೇಲೆ · ದೂರವಾಣಿ ಮತ್ತು ವಿಡಿಯೋ ಕರೆಗಳ ಸಮಯದಲ್ಲಿ ರಕ್ಷಿಸುತ್ತದೆ",
+"Paused during the call": "ಕರೆ ಸಮಯದಲ್ಲಿ ವಿರಾಮ",
+"Waiting · another app is using the camera (video call or camera)": "ಕಾಯುವಿಕೆ · ಮತ್ತೊಂದು ಅಪ್ಲಿಕೇಶನ್ ಕ್ಯಾಮೆರಾವನ್ನು ಬಳಸುತ್ತಿದೆ (ವಿಡಿಯೋ ಕರೆ ಅಥವಾ ಕ್ಯಾಮೆರಾ)",
+"another app": "ಮತ್ತೊಂದು ಅಪ್ಲಿಕೇಶನ್",
+"checkEvery2": "ಪರಿಶೀಲಿಸಿಎಲ್ಲ 2",
+"net.one97.paytm": "net.one97. ಪೇಟಿಂ",
+"protectInCalls": "ರಕ್ಷಣೆ ಇನ್ ಕರೆಗಳು",
+"trialStart2": "ಪ್ರಯೋಗಪ್ರಾರಂಭ2"
 }

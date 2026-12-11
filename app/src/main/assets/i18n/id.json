@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 Terlalu dekat — layar akan menjadi gelap",
 "🙂 Face or PIN": "🙂 Wajah atau PIN",
 "🙂 Parent's face or PIN": "🙂 Wajah atau PIN orang tua",
-"🟢 Safe distance": "🟢 Jarak aman"
+"🟢 Safe distance": "🟢 Jarak aman",
+"During calls": "Selama panggilan",
+"Easy distance check (A4 paper)": "Pemeriksaan jarak yang mudah (kaca A4)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "Periksa jarak yang mudah dengan lembar kertas A4 (30 cm):\n1. %s memegang telepon dan melihat layar.\n2Letakkan sisi panjang kertas di antara hidung dan layar, menyentuh keduanya.\n3Ambil kertasnya tanpa bergerak, ketuk ukuran sekarang dan tetap diam untuk 3 detik.\nTidak ada kertas A4? Ketuk di sini untuk menggunakan pita atau aturan sebagai gantinya.",
+"Off · no warnings while a call is on": "Berhenti · Tidak ada peringatan saat panggilan sedang dihidupkan.",
+"On · keeps protecting during phone and video calls": "Pada · menjaga perlindungan selama panggilan telepon dan video",
+"Paused during the call": "Berhenti selama panggilan",
+"Waiting · another app is using the camera (video call or camera)": "Menunggu · aplikasi lain menggunakan kamera (telepon video atau kamera)",
+"another app": "aplikasi lain",
+"checkEvery2": "periksaEvery2",
+"net.one97.paytm": "net.one97.paytm",
+"protectInCalls": "ProtectInCalls",
+"trialStart2": "percobaanStart2"
 }

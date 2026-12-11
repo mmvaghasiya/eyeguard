@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 بہت قریب — اسکرین اندھیرا ہو جائے گا",
 "🙂 Face or PIN": "🙂 چہرہ یا پی این",
 "🙂 Parent's face or PIN": "🙂 والدین کا چہرہ یا پی این",
-"🟢 Safe distance": "🟢 محفوظ فاصلہ"
+"🟢 Safe distance": "🟢 محفوظ فاصلہ",
+"During calls": "کالوں کے دوران",
+"Easy distance check (A4 paper)": "فاصلے کی آسان جانچ (A4 کاغذ)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "A4 کاغذ کی ایک شیٹ کے ساتھ فاصلے کی آسان جانچ (30 cm):\n1. %s فون پکڑ کر اسکرین پر نظر ڈالتا ہے۔\n2کاغذ کا لمبا حصہ ناک اور اسکرین کے درمیان رکھیں، دونوں کو چھوئے۔\n3کاغذ لے جانے کے بغیر منتقل، اب کی پیمائش پر ٹیپ کریں اور مسلسل رہنے کے لئے 3 سیکنڈ.\nکوئی A4 کاغذ نہیں؟ اس کے بجائے ٹیپ یا حکمران کا استعمال کرنے کے لئے یہاں کلک کریں.",
+"Off · no warnings while a call is on": "بند کر دیں · اور جب پکار پکارا جاتا ہے تو کوئی انتباہ نہیں",
+"On · keeps protecting during phone and video calls": "پر · ٹیلی فون اور ویڈیو کالز کے دوران تحفظ فراہم کرتا ہے",
+"Paused during the call": "کال کے دوران رکاوٹ",
+"Waiting · another app is using the camera (video call or camera)": "انتظار کرنا · ایک اور ایپ کیمرہ استعمال کر رہی ہے (ویڈیو کال یا کیمرہ)",
+"another app": "ایک اور ایپ",
+"checkEvery2": "چیک کریںEvery2",
+"net.one97.paytm": "net.one97.paytm",
+"protectInCalls": "حفاظتInCalls",
+"trialStart2": "مقدمے کی سماعتStart2"
 }

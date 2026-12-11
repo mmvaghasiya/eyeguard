@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 വളരെ അടുത്ത് — സ്ക്രീന് ഇരുണ്ടതായിരിക്കും",
 "🙂 Face or PIN": "🙂 മുഖം അല്ലെങ്കിൽ പി. ഐ. എൻ.",
 "🙂 Parent's face or PIN": "🙂 മാതാപിതാക്കളുടെ മുഖം അല്ലെങ്കിൽ പി. ഐ. എൻ.",
-"🟢 Safe distance": "🟢 സുരക്ഷിതമായ ദൂരം"
+"🟢 Safe distance": "🟢 സുരക്ഷിതമായ ദൂരം",
+"During calls": "വിളി നടക്കുമ്പോള്",
+"Easy distance check (A4 paper)": "ദൂരം എളുപ്പത്തിൽ പരിശോധിക്കുക (A4 പേപ്പർ)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "A4 പേപ്പർ ഉപയോഗിച്ച് എളുപ്പത്തിൽ ദൂരം പരിശോധിക്കുക (30 cm):\n1. %s ഫോൺ പിടിച്ചു സ്ക്രീനില് നോക്കുന്നു.\n2പേപ്പറിന്റെ നീണ്ട വശം മൂക്കും സ്ക്രീനും തമ്മില് ഇടുക, രണ്ടും തൊടുക.\n3പേപ്പര് നീക്കാതെ എടുക്കുക, ഇപ്പോൾ അളക്കുക ടാപ്പ് ചെയ്ത് നില് ക്കൂ. 3 സെക്കൻഡ്.\nA4 പേപ്പര് ഇല്ലേ? പകരം ടേപ്പ് അല്ലെങ്കിൽ റൈലര് ഉപയോഗിക്കാന് ഇവിടെ ടാപ്പുചെയ്യുക.",
+"Off · no warnings while a call is on": "ഓഫ് · ഒരു വിളി വിളിക്കുമ്പോള് മുന്നറിയിപ്പുകളില്ല.",
+"On · keeps protecting during phone and video calls": "ഓൺ · ഫോണിലും വീഡിയോ കോളുകളിലും സംരക്ഷണം നിലനിർത്തുന്നു",
+"Paused during the call": "കോൾ സമയത്ത് നിർത്തിവെച്ചത്",
+"Waiting · another app is using the camera (video call or camera)": "കാത്തിരിക്കുക · മറ്റൊരു അപ്ലിക്കേഷൻ ക്യാമറ ഉപയോഗിക്കുന്നു (വീഡിയോ കോൾ അല്ലെങ്കിൽ ക്യാമറ)",
+"another app": "മറ്റൊരു അപ്ലിക്കേഷൻ",
+"checkEvery2": "പരിശോധിക്കുകEvery2",
+"net.one97.paytm": "net.one97. പണമടയ്ക്കുക .",
+"protectInCalls": "സംരക്ഷിക്കുകInCalls",
+"trialStart2": "വിചാരണ ആരംഭിക്കുക2"
 }

@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 قريب جداً — الشاشة ستصبح مظلمة",
 "🙂 Face or PIN": "🙂 الوجه أو الرقم الشخصي",
 "🙂 Parent's face or PIN": "🙂 وجه الوالد أو رقم رسمه",
-"🟢 Safe distance": "🟢 المسافة الآمنة"
+"🟢 Safe distance": "🟢 المسافة الآمنة",
+"During calls": "أثناء المكالمات",
+"Easy distance check (A4 paper)": "التحقق من المسافة السهلة (ورق A4)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "التحقق السهل من المسافة مع ورقة من ورقة A4 (30 cm):\n1. %s يحمل الهاتف وينظر إلى الشاشة.\n2ضع الجانب الطويل من الورق بين الأنف والشاشة، لمس كليهما.\n3خذ الورقة بعيداً دون التحرك، اضغط على القياس الآن وأبقى هادئاً 3 ثواني\nلا يوجد ورقة A4؟ اضغط هنا لاستخدام شريط أو حاكم بدلاً من ذلك.",
+"Off · no warnings while a call is on": "أخرج · لا تحذير أثناء الدعوة",
+"On · keeps protecting during phone and video calls": "على · يحافظ على الحماية أثناء المكالمات الهاتفية والفيديوية",
+"Paused during the call": "توقف أثناء المكالمة",
+"Waiting · another app is using the camera (video call or camera)": "الانتظار · تطبيق آخر يستخدم الكاميرا (مكالمة الفيديو أو الكاميرا)",
+"another app": "تطبيق آخر",
+"checkEvery2": "تحققكل2",
+"net.one97.paytm": "net.one97. لا أدفع",
+"protectInCalls": "حمايةالمكالمات",
+"trialStart2": "المحاكمةStart2"
 }

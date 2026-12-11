@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 చాలా దగ్గరగా — స్క్రీన్ చీకటి అవుతుంది",
 "🙂 Face or PIN": "🙂 ముఖం లేదా PIN",
 "🙂 Parent's face or PIN": "🙂 తల్లిదండ్రుల ముఖం లేదా PIN",
-"🟢 Safe distance": "🟢 సురక్షిత దూరం"
+"🟢 Safe distance": "🟢 సురక్షిత దూరం",
+"During calls": "కాల్స్ సమయంలో",
+"Easy distance check (A4 paper)": "దూర తనిఖీ సులభం (A4 పేపర్)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "A4 పేపర్తో దూర తనిఖీ (30 cm):\n1. %s ఫోన్ను పట్టుకొని స్క్రీన్ వైపు చూస్తాడు.\n2కాగితం యొక్క దీర్ఘ వైపు ముక్కు మరియు స్క్రీన్ మధ్య ఉంచండి, రెండు తాకిన.\n3. కదిలే లేకుండా పత్రిక తీసుకోండి, ఇప్పుడు కొలత నొక్కండి మరియు నిశ్శబ్దంగా ఉండండి 3 సెకన్లు.\nA4 కాగితం లేదు? బదులుగా టేప్ లేదా పాలన ఉపయోగించడానికి ఇక్కడ నొక్కండి.",
+"Off · no warnings while a call is on": "ఆపివేయండి · హెచ్చరికలు లేవు.",
+"On · keeps protecting during phone and video calls": "పై · టెలిఫోన్ మరియు వీడియో కాల్స్ సమయంలో రక్షణను కొనసాగిస్తుంది",
+"Paused during the call": "కాల్ సమయంలో విరామం",
+"Waiting · another app is using the camera (video call or camera)": "వేచిచూడటం · మరొక అనువర్తనం కెమెరాను ఉపయోగిస్తోంది (వీడియో కాల్ లేదా కెమెరా)",
+"another app": "మరో యాప్",
+"checkEvery2": "తనిఖీEvery2",
+"net.one97.paytm": "net.one97. పేటీఎం",
+"protectInCalls": "రక్షించు ఇన్కాల్స్",
+"trialStart2": "విచారణStart2"
 }

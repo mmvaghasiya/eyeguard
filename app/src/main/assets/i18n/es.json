@@ -656,5 +656,17 @@
 "🔴 Too close — screen would go dark": "🔴 Muy cerca. — La pantalla se oscurecería",
 "🙂 Face or PIN": "🙂 Cara o PIN",
 "🙂 Parent's face or PIN": "🙂 Cara o PIN de los padres",
-"🟢 Safe distance": "🟢 Distancia segura"
+"🟢 Safe distance": "🟢 Distancia segura",
+"During calls": "Durante las llamadas",
+"Easy distance check (A4 paper)": "Verificación fácil de la distancia (papel A4)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "Verificación fácil de la distancia con una hoja de papel A4 (30 cm):\n1. %s sostiene el teléfono y mira a la pantalla.\n2Ponga el lado largo del papel entre la nariz y la pantalla, tocando ambos.\n3Tome el periódico sin moverse, pulse la medida ahora y permanezca quieto durante 3 segundos.\nToca aquí para usar una cinta o una regla en su lugar.",
+"Off · no warnings while a call is on": "Desactivado . · No hay advertencias mientras se llama.",
+"On · keeps protecting during phone and video calls": "En el · protege durante las llamadas telefónicas y de vídeo",
+"Paused during the call": "Pausa durante la llamada",
+"Waiting · another app is using the camera (video call or camera)": "Esperando · otra aplicación está usando la cámara (llamada por video o cámara)",
+"another app": "otra aplicación",
+"checkEvery2": "verifiqueTodos los 2",
+"net.one97.paytm": "net.one97- ¿Qué es eso ?",
+"protectInCalls": "ProtectInCalls",
+"trialStart2": "El juicioStart2"
 }

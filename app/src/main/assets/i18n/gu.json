@@ -666,5 +666,17 @@
 "🔴 Too close — screen would go dark": "🔴 ખૂબ નજીક — સ્ક્રીન ઝાંખી થશે",
 "🙂 Face or PIN": "🙂 ચહેરો અથવા પિન",
 "🙂 Parent's face or PIN": "🙂 માતાપિતાનું ચહેરો અથવા પિન",
-"🟢 Safe distance": "🟢 સુરક્ષિત અંતર"
+"🟢 Safe distance": "🟢 સુરક્ષિત અંતર",
+"During calls": "કૉલ્સ દરમિયાન",
+"Easy distance check (A4 paper)": "સરળ અંતરની તપાસ (A4 પેપર)",
+"Easy distance check with a sheet of A4 paper (30 cm):\n1. %s holds the phone and looks at the screen.\n2. Put the paper's long side between the nose and the screen, touching both.\n3. Take the paper away without moving, tap Measure now and stay still for 3 seconds.\nNo A4 paper? Tap here to use a tape or ruler instead.": "A4 કાગળના શીટ સાથે સરળ અંતરની તપાસ (30 cm):\n1. %s ફોન પકડી રાખે છે અને સ્ક્રીન પર જુએ છે.\n2પેપરની લાંબી બાજુ નાક અને સ્ક્રીન વચ્ચે મૂકો, બંનેને સ્પર્શ કરો.\n3કાગળને ખસેડ્યા વગર દૂર લો, હવે માપને ટેપ કરો અને હજુ પણ રહો 3 સેકન્ડ.\nકોઈ A4 પેપર નથી? તેના બદલે ટેપ અથવા નિયમનો ઉપયોગ કરવા માટે અહીં ટેપ કરો.",
+"Off · no warnings while a call is on": "બંધ કરો · કોઈ ચેતવણી નહીં જ્યારે કૉલ ચાલુ હોય",
+"On · keeps protecting during phone and video calls": "પર · ફોન અને વીડિયો કૉલ્સ દરમિયાન રક્ષણ જાળવી રાખે છે",
+"Paused during the call": "કૉલ દરમિયાન વિરામ",
+"Waiting · another app is using the camera (video call or camera)": "રાહ જોવી · અન્ય એપ્લિકેશન કેમેરાનો ઉપયોગ કરી રહી છે (વિડિઓ કૉલ અથવા કેમેરા)",
+"another app": "અન્ય એપ્લિકેશન",
+"checkEvery2": "તપાસ કરોEvery2",
+"net.one97.paytm": "net.one97. પેટીએમ",
+"protectInCalls": "રક્ષણInCalls",
+"trialStart2": "ટ્રાયલStart2"
 }
