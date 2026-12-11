@@ -24,9 +24,11 @@ jobs:
           pip install --quiet google-auth requests
           python tools/play_vitals.py > report.md
           cat report.md
-      - name: Update the issue
+      - name: One issue per crash (open new, refresh, reopen if it comes back)
+        run: python tools/crash_issues.py
+      - name: Update the summary issue
         run: |
-          N=$(gh issue list --state all --search "Crash & error report in:title" --json number --jq '.[0].number')
+          N=$(gh issue list --state all --limit 200 --json number,title --jq '[.[] | select(.title == "Crash & error report")][0].number // empty')
           if [ -z "$N" ]; then
             gh issue create --title "Crash & error report" --body-file report.md
           else

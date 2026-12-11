@@ -39,6 +39,8 @@ def main():
         print("\n".join(out))
         return
     issues = r.json().get("errorIssues", [])
+    with open("issues.json", "w") as f:  # one GitHub issue per crash is kept by tools/crash_issues.py
+        json.dump(issues, f)
     if not issues:
         out.append("✅ **No crashes or ANRs reported.**")
         print("\n".join(out))
@@ -63,7 +65,10 @@ def main():
                 out.append("```")
                 out.append("\n".join(txt.splitlines()[:40]))
                 out.append("```")
+                it["_example"] = {"device": dev, "api": osv, "trace": "\n".join(txt.splitlines()[:60])}
         out.append("")
+    with open("issues.json", "w") as f:
+        json.dump(issues, f)
     print("\n".join(out))
 
 
