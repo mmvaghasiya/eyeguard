@@ -24,7 +24,27 @@ public final class L {
             {"ml", "മലയാളം"}, {"pa", "ਪੰਜਾਬੀ"}, {"ur", "اردو"},
             {"pt", "Português"}, {"fr", "Français"}, {"de", "Deutsch"}, {"id", "Bahasa Indonesia"}, {"ar", "العربية"},
             {"ru", "Русский"}, {"tr", "Türkçe"},
+            {"or", "ଓଡ଼ିଆ"}, {"as", "অসমীয়া"}, {"ne", "नेपाली"},
+            {"zh", "简体中文"}, {"zh-TW", "繁體中文"}, {"ja", "日本語"}, {"ko", "한국어"}, {"vi", "Tiếng Việt"},
+            {"th", "ไทย"}, {"fil", "Filipino"}, {"ms", "Bahasa Melayu"}, {"my", "မြန်မာ"},
+            {"it", "Italiano"}, {"pl", "Polski"}, {"nl", "Nederlands"}, {"uk", "Українська"}, {"ro", "Română"},
+            {"cs", "Čeština"}, {"hu", "Magyar"}, {"el", "Ελληνικά"},
+            {"fa", "فارسی"}, {"he", "עברית"}, {"sw", "Kiswahili"}, {"ha", "Hausa"}, {"am", "አማርኛ"},
     };
+
+    /** The phone's language as our file name: zh (Simplified) / zh-TW (Traditional), id, he, fil. */
+    static String phoneCode() {
+        Locale l = Locale.getDefault();
+        String g = l.getLanguage();
+        if (g.equals("in")) return "id";
+        if (g.equals("iw")) return "he";
+        if (g.equals("tl")) return "fil";
+        if (g.equals("zh")) {
+            String tag = l.toLanguageTag(), r = l.getCountry();
+            return tag.contains("Hant") || r.equals("TW") || r.equals("HK") || r.equals("MO") ? "zh-TW" : "zh";
+        }
+        return g;
+    }
 
     private static Map<String, String> map = new HashMap<>();
     private static String active = "en";
@@ -34,7 +54,7 @@ public final class L {
     public static synchronized void init(Context c) {
         SharedPreferences sp = c.getApplicationContext().getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
         String chosen = sp.getString("lang", "");
-        String code = TextUtils.isEmpty(chosen) ? Locale.getDefault().getLanguage() : chosen;
+        String code = TextUtils.isEmpty(chosen) ? phoneCode() : chosen;
         if (code.equals(active) && !map.isEmpty()) return;
         active = code;
         map = new HashMap<>();
@@ -96,7 +116,7 @@ public final class L {
         }
     }
 
-    public static boolean rtl() { return active.equals("ar"); }
+    public static boolean rtl() { return active.equals("ar") || active.equals("ur") || active.equals("fa") || active.equals("he"); }
 
     public static void applyDirection(View root) {
         root.setLayoutDirection(rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);

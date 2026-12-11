@@ -44,6 +44,31 @@ jobs:
           - { app: ar, nllb: arb_Arab }
           - { app: ru, nllb: rus_Cyrl }
           - { app: tr, nllb: tur_Latn }
+          - { app: or, nllb: ory_Orya }
+          - { app: as, nllb: asm_Beng }
+          - { app: ne, nllb: npi_Deva }
+          - { app: zh, nllb: zho_Hans }
+          - { app: zh-TW, nllb: zho_Hant }
+          - { app: ja, nllb: jpn_Jpan }
+          - { app: ko, nllb: kor_Hang }
+          - { app: vi, nllb: vie_Latn }
+          - { app: th, nllb: tha_Thai }
+          - { app: fil, nllb: tgl_Latn }
+          - { app: ms, nllb: zsm_Latn }
+          - { app: my, nllb: mya_Mymr }
+          - { app: it, nllb: ita_Latn }
+          - { app: pl, nllb: pol_Latn }
+          - { app: nl, nllb: nld_Latn }
+          - { app: uk, nllb: ukr_Cyrl }
+          - { app: ro, nllb: ron_Latn }
+          - { app: cs, nllb: ces_Latn }
+          - { app: hu, nllb: hun_Latn }
+          - { app: el, nllb: ell_Grek }
+          - { app: fa, nllb: pes_Arab }
+          - { app: he, nllb: heb_Hebr }
+          - { app: sw, nllb: swh_Latn }
+          - { app: ha, nllb: hau_Latn }
+          - { app: am, nllb: amh_Ethi }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
