@@ -67,6 +67,11 @@ public final class SettingsActivity extends Activity {
                 st.gentleFirst ? L.t("On · a 3-second 'move back' countdown first, then the screen goes dark")
                         : L.t("Off · the screen goes dark straight away"),
                 st.gentleFirst, (sw, on) -> { st.gentleFirst = on; st.save(); build(); });
+        Ui.divider(this, wp);
+        Ui.switchRow(this, wp, "📞", Ui.BLUE_SOFT, "During calls",
+                st.protectInCalls ? L.t("On · keeps protecting during phone and video calls")
+                        : L.t("Off · no warnings while a call is on"),
+                st.protectInCalls, (sw, on) -> { st.protectInCalls = on; st.save(); build(); });
         Ui.section(this, body, "App Lock");
         LinearLayout alk = Ui.card(this, body);
         Ui.row(this, alk, Ui.icon(this, st.appLockOn ? "🔒" : "🔓", Ui.PURPLE_SOFT, 44), "App Lock",

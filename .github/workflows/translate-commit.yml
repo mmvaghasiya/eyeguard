@@ -1,0 +1,33 @@
+name: Commit translations from a run
+
+# Re-commits the language files made by an earlier Translate run (for example when its push lost a race).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { description: "Translate run id", required: true }
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "lang-*"
+          merge-multiple: true
+          path: langs
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Commit language files
+        run: |
+          mkdir -p app/src/main/assets/i18n
+          cp langs/*.json app/src/main/assets/i18n/
+          git config user.name "translate-bot"
+          git config user.email "translate-bot@users.noreply.github.com"
+          git add app/src/main/assets/i18n
+          git commit -m "Translations: update app texts (NLLB-200)" || echo "no changes"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push && break; sleep 5; done

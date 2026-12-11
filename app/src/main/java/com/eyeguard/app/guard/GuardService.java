@@ -155,6 +155,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         registerReceiver(screenReceiver, f);
         screenOn = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive();
         startCoverSensors();
+        startCamWatch();
         // never leave the phone muted (e.g. if protection was stopped while a warning was showing)
         if (getSharedPreferences("eyeguard", MODE_PRIVATE).getBoolean("mutedByUs", false)) {
             try { ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {}
@@ -192,6 +193,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (camera != null) camera.stop();
         try { unregisterReceiver(screenReceiver); } catch (Exception ignored) {}
         if (sensors != null) try { sensors.unregisterListener(coverSensors); } catch (Exception ignored) {}
+        stopCamWatch();
         hideOverlay();
         if (tts != null) try { tts.shutdown(); } catch (Exception ignored) {}
         if (store != null) store.stats.flush();
@@ -317,6 +319,15 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (app && spot && checkUntil < now && nextCheckAt > 0 && now >= nextCheckAt) checkUntil = now + CHECK_WINDOW_MS;
         boolean want = (app && (!spot || now < checkUntil || now < stayOnUntil || state != NONE))
                 || (screenOn && !paused && lock != null && lock.wantsCamera());
+        // Calls: parents can switch warnings off during calls. Either way, a phone held at the ear
+        // (call on, proximity sensor covered) is never judged: the screen is off and the cheek is not a face.
+        int call = callMode();
+        boolean callPause = call != 0 && (!store.protectInCalls || (hasProx && proxNear));
+        if (callPause && !lockUp) want = false;
+        // Another app (a video call, the camera app) is using the front camera: Android gives it to that
+        // app, so wait quietly and start again the moment it is free. Never try to take it back.
+        boolean otherCam = !camera.isRunning() && frontBusy;
+        if (otherCam) want = false;
 
         if (screenOn && !paused && !licensed) setStatus("Free trial ended · open Eye Safe Kids to choose a plan");
         if (want && !camera.isRunning()) {
@@ -342,6 +353,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             hideOverlay();
             if (gentleUntil > 0) { gentleUntil = 0; hideGentle(); }
             if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
+            else if (screenOn && callPause) setStatus("Paused during the call");
+            else if (screenOn && otherCam) setStatus("Waiting · another app is using the camera (video call or camera)");
             else if (!screenOn) setStatus("Sleeping (screen off)");
             else if (licensed && usageMissing) setStatus("Waiting · allow 'Usage access' in Eye Safe Kids to start");
             else if (licensed && !app) setStatus("Waiting · works only in the apps you chose");
@@ -382,6 +395,12 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     @Override
     public void onCameraLost(String why) {
+        if (frontBusy || why.contains("another app")) {   // a video call or the camera app took it: not a fault
+            setStatus("Waiting · another app is using the camera (video call or camera)");
+            endBlock(SystemClock.elapsedRealtime());
+            main.postDelayed(this::updateCamera, 3000);
+            return;
+        }
         failures++;
         if (failures == 2) askToRestart(this);   // camera refused twice: most likely needs one tap
         setStatus("Waiting for camera: " + why);
@@ -651,6 +670,46 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                 darkBanner = null;
             }, 7000);
         } catch (Exception ignored) {}
+    }
+
+    // ------------------------------------------------------------------ calls and other camera users
+    private volatile boolean frontBusy;
+    private final java.util.Set<String> frontIds = new java.util.HashSet<>();
+
+    private final android.hardware.camera2.CameraManager.AvailabilityCallback camWatch =
+            new android.hardware.camera2.CameraManager.AvailabilityCallback() {
+        @Override public void onCameraUnavailable(String id) {
+            if (frontIds.contains(id)) frontBusy = true;
+        }
+        @Override public void onCameraAvailable(String id) {
+            if (frontIds.contains(id)) { frontBusy = false; main.post(GuardService.this::updateCamera); }
+        }
+    };
+
+    private void startCamWatch() {
+        try {
+            android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE);
+            for (String id : cm.getCameraIdList()) {
+                Integer f = cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+                if (f != null && f == android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT) frontIds.add(id);
+            }
+            cm.registerAvailabilityCallback(camWatch, main);
+        } catch (Exception ignored) {}
+    }
+
+    private void stopCamWatch() {
+        try { ((android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE)).unregisterAvailabilityCallback(camWatch); }
+        catch (Exception ignored) {}
+    }
+
+    /** 0 = no call, 1 = phone call, 2 = video/voice call in an app (WhatsApp, Meet, Zoom...). */
+    private int callMode() {
+        try {
+            int m = ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).getMode();
+            if (m == android.media.AudioManager.MODE_IN_CALL || m == 5 /* MODE_CALL_SCREENING */) return 1;
+            if (m == android.media.AudioManager.MODE_IN_COMMUNICATION) return 2;
+        } catch (Exception ignored) {}
+        return 0;
     }
 
     // ------------------------------------------------------------------ covered camera vs dark room

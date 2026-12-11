@@ -46,6 +46,8 @@ public final class Store {
     public int darkMode = 1;
     /** First give a 3-second "move back" countdown before the screen goes dark (again after 2 minutes). */
     public boolean gentleFirst = true;
+    /** Keep darkening during phone and video calls (default). Off = no warnings while a call is on. */
+    public boolean protectInCalls = true;
     /** Add apps that are used a lot today to the protected apps (never ones the parent removed). */
     public boolean autoAddApps = true;
     public int autoAddMinutes = 30;
@@ -116,6 +118,7 @@ public final class Store {
         childFt = sp.getFloat("childFt", 1.5f);
         darkMode = sp.getInt("darkMode", 1);
         gentleFirst = sp.getBoolean("gentleFirst", true);
+        protectInCalls = sp.getBoolean("protectInCalls", true);
         autoAddApps = sp.getBoolean("autoAddApps", true);
         autoAddMinutes = sp.getInt("autoAddMinutes", 30);
         removedApps.clear();
@@ -200,6 +203,7 @@ public final class Store {
                     .putFloat("childFt", childFt)
                     .putInt("darkMode", darkMode)
                     .putBoolean("gentleFirst", gentleFirst)
+                    .putBoolean("protectInCalls", protectInCalls)
                     .putBoolean("autoAddApps", autoAddApps)
                     .putInt("autoAddMinutes", autoAddMinutes)
                     .putString("removedApps", new JSONArray(removedApps).toString())
