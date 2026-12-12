@@ -196,7 +196,7 @@ public final class MainActivity extends Activity {
         if (!bg) {
             Ui.divider(this, c);
             Ui.row(this, c, Ui.icon(this, "⚠️", Color.WHITE, 40), "Run in background",
-                    "Required · otherwise the phone's battery saver can stop protection", null, v -> Perms.request(this, Perms.BATTERY));
+                    "Recommended · otherwise the phone's battery saver can stop protection", null, v -> Perms.request(this, Perms.BATTERY));
         }
         Ui.divider(this, c);
         Ui.row(this, c, Ui.icon(this, kids ? "🧒" : "⚠️", Color.WHITE, 40), "Who is protected",

@@ -59,7 +59,7 @@ public final class SetupActivity extends Activity {
 
     private int step() { return steps.get(pos); }
     private static boolean isPerm(int s) { return s >= 0 && s < Perms.COUNT; }
-    private static boolean required(int s) { return s == Perms.CAMERA || s == Perms.OVERLAY || s == Perms.NOTIFY || s == Perms.USAGE || s == Perms.BATTERY; }
+    private static boolean required(int s) { return s == Perms.CAMERA || s == Perms.OVERLAY || s == Perms.NOTIFY || s == Perms.USAGE; }
 
     @Override
     protected void onResume() {
@@ -292,7 +292,14 @@ public final class SetupActivity extends Activity {
                     + "4. Come back here and tap 'Open setting' again.");
             Ui.button(this, tip, "Open App info", false, v -> Perms.openAppInfo(this));
         }
-        if (!required(which)) Ui.button(this, body, "Not now", false, v -> next());
+        if (which == Perms.BATTERY) {
+            // Phones show this setting in many different ways, and some can't be read back. Never block setup here.
+            TextView rec = Ui.text(this, body, asked
+                    ? "Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it."
+                    : "Recommended — keeps protection running all day.", 14, Ui.MUTED, false);
+            rec.setGravity(Gravity.CENTER);
+            Ui.button(this, body, asked ? "Continue" : "Skip for now", asked, v -> next());
+        } else if (!required(which)) Ui.button(this, body, "Not now", false, v -> next());
     }
 
     private static String[] info(int which) {
@@ -314,7 +321,8 @@ public final class SetupActivity extends Activity {
                             + "stops children switching Eye Safe Kids off. Tap the button, choose 'Installed apps' → Eye Safe Kids → switch on.",
                     "Set up"};
             case Perms.BATTERY: return new String[]{"🔋", "Keep running in the background",
-                    "Some phones close apps to save battery. Find Eye Safe Kids in the list and choose 'Don't optimise' or 'Unrestricted'. "
+                    "Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on "
+                            + "'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. "
                             + "Eye Safe Kids itself is light on battery.", "Open setting"};
             case Perms.UPDATES: return new String[]{"⬆️", "Automatic updates",
                     "Lets Eye Safe Kids install its own new versions. Switch on 'Allow from this source'.", "Open setting"};

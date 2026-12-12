@@ -28,11 +28,28 @@ public final class Perms {
             case NOTIFY: return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
             case TAMPER: return !available(c, TAMPER) || TamperGuard.isOn() || accessibilityEnabled(c);
             case ADMIN: return !available(c, ADMIN) || ((DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE)).isAdminActive(admin(c));
-            case BATTERY: return ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName());
+            case BATTERY: return batteryOk(c);
             case UPDATES: return !Updater.enabled(c) || c.getPackageManager().canRequestPackageInstalls();
             case USAGE: return com.eyeguard.app.guard.ForegroundApp.allowed(c);
         }
         return true;
+    }
+
+    /**
+     * Battery: done when Android says the app is not optimised ("Unrestricted" / "Don't optimise"), or, once the
+     * parent has opened the battery setting, when background use is allowed. Many phones (Motorola, Pixel,
+     * OnePlus...) only show an "Allow background usage" switch, which never counts as "not optimised", but with it
+     * on the app's foreground service keeps running, so that is enough.
+     */
+    static boolean batteryOk(Context c) {
+        try {
+            if (((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName())) return true;
+        } catch (Exception ignored) {}
+        boolean visited = c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE).getBoolean("batteryVisited", false);
+        if (!visited || Build.VERSION.SDK_INT < 28) return false;
+        try {
+            return !((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).isBackgroundRestricted();
+        } catch (Exception e) { return false; }
     }
 
     /** Tamper protection exists only in the Play edition; self-update only in the direct edition. */
@@ -88,6 +105,7 @@ public final class Perms {
                     break;
                 }
                 case BATTERY:
+                    a.getSharedPreferences("eyeguard", Context.MODE_PRIVATE).edit().putBoolean("batteryVisited", true).apply();
                     // Straight to Eye Safe Kids, never the list of all apps:
                     // APK edition: Android's one-tap "Allow" pop-up; Play edition: our App info page.
                     if (declares(a, "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")) {
@@ -96,7 +114,7 @@ public final class Perms {
                             break;
                         } catch (Exception ignored) {}
                     }
-                    android.widget.Toast.makeText(a, L.t("Tap 'Battery', then choose 'Unrestricted'"), android.widget.Toast.LENGTH_LONG).show();
+                    android.widget.Toast.makeText(a, L.t("Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'"), android.widget.Toast.LENGTH_LONG).show();
                     openAppInfo(a);
                     break;
                 case UPDATES: a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse(pkg))); break;
