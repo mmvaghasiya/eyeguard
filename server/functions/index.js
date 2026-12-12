@@ -12,7 +12,7 @@ const L = require('./lib');
 
 admin.initializeApp();
 const db = admin.firestore();
-const FV = admin.firestore.FieldValue;
+const { FieldValue: FV } = require('firebase-admin/firestore');
 
 const PACKAGE = 'com.eyesafekids.app';
 const ADMINS = ['mmvaghasiya@gmail.com'];
