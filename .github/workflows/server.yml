@@ -1,0 +1,63 @@
+name: Server
+
+# Tests the server (licences, payments, referrals, family, admin) on the Firebase emulators,
+# then deploys it to Firebase (project eye-safe-kids) when FIREBASE_SERVICE_ACCOUNT is set.
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/server.yml"]
+  workflow_dispatch:
+
+concurrency: { group: server, cancel-in-progress: false }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: cd functions && npm ci --no-audit --no-fund && npm test
+      - name: End-to-end tests on the emulators
+        run: |
+          printf 'RAZORPAY_KEY_ID=rzp_test_local\nRAZORPAY_KEY_SECRET=localsecret\nRAZORPAY_WEBHOOK_SECRET=hooksecret\n' > functions/.secret.local
+          npx -y firebase-tools@13 emulators:exec --project demo-eyesafe --only functions,firestore,auth \
+            "cd functions && GCLOUD_PROJECT=demo-eyesafe FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run itest"
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      RZP_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+      RZP_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+      RZP_HOOK: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when not set up yet
+        id: ready
+        run: if [ -n "$SA" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "::notice::Add the FIREBASE_SERVICE_ACCOUNT secret to deploy the server."; fi
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go
+        with: { node-version: 20 }
+      - name: Deploy
+        if: steps.ready.outputs.go
+        run: |
+          printf '%s' "$SA" > /tmp/sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json
+          cd functions && npm ci --no-audit --no-fund && cd ..
+          FB="npx -y firebase-tools@13 --project eye-safe-kids --non-interactive"
+          # Razorpay keys go to Google Secret Manager (placeholders until they are added in GitHub)
+          for n in RAZORPAY_KEY_ID:RZP_ID RAZORPAY_KEY_SECRET:RZP_SECRET RAZORPAY_WEBHOOK_SECRET:RZP_HOOK; do
+            name=${n%%:*}; var=${n##*:}; val="${!var:-not-set}"
+            current=$($FB functions:secrets:access "$name" 2>/dev/null || true)
+            if [ "$current" != "$val" ]; then printf '%s' "$val" > /tmp/s && $FB functions:secrets:set "$name" --data-file /tmp/s --force; fi
+          done
+          rm -f /tmp/s
+          $FB deploy --only functions,firestore,hosting --force
+          rm -f /tmp/sa.json

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Eye Safe Kids · Payment</title>
+<style>
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f3f7f7; color:#10292c; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+  .box { background:#fff; border-radius:20px; padding:30px 26px; max-width:380px; width:calc(100% - 32px); text-align:center; box-shadow:0 6px 30px rgba(16,41,44,.08); }
+  .logo { width:64px; height:64px; border-radius:50%; background:#0f8a74; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; }
+  h1 { font-size:21px; margin:6px 0; } .muted { color:#5d7477; font-size:14px; }
+  .price { font-size:34px; font-weight:700; margin:14px 0 4px; }
+  button, a.btn { display:block; width:100%; border:0; background:#0f8a74; color:#fff; padding:14px; border-radius:14px; font:inherit; font-weight:650; margin-top:18px; cursor:pointer; text-decoration:none; }
+  .err { color:#c0392b; } .ok { color:#0f8a74; font-size:44px; }
+</style>
+</head>
+<body>
+<div class="box" id="box">
+  <div class="logo">👁</div>
+  <h1>Eye Safe Kids</h1>
+  <div id="plan" class="muted"></div>
+  <div class="price" id="price"></div>
+  <div class="muted">One-time payment · no auto-renew · UPI, cards, net banking</div>
+  <button id="pay">Pay securely</button>
+  <p class="muted" style="margin-top:14px">Payments by Razorpay. Eye Safe Kids never sees your card or UPI details.</p>
+  <p class="err" id="err"></p>
+</div>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+const order = q.get('o') || '', key = q.get('k') || '', rupees = Number(q.get('a') || 0), months = Number(q.get('m') || 0);
+const label = months === 12 ? '1 year' : months === 1 ? '1 month' : months + ' months';
+document.getElementById('plan').textContent = label + ' of protection for this phone';
+document.getElementById('price').textContent = '₹' + rupees;
+const err = m => document.getElementById('err').textContent = m;
+const back = 'intent://paid#Intent;scheme=eyesafekids;package=com.eyesafekids.app;end';
+
+function done() {
+  document.getElementById('box').innerHTML = '<div class="ok">✓</div><h1>Payment done</h1><p class="muted">Thank you! ' + label +
+    ' has been added to this phone.</p><a class="btn" href="' + back + '">Back to Eye Safe Kids</a>';
+  setTimeout(() => { location.href = back; }, 1500);
+}
+
+document.getElementById('pay').onclick = () => {
+  if (!order || !key) return err('This payment link is incomplete. Open it again from the app.');
+  const rz = new Razorpay({
+    key, order_id: order, amount: Math.round(rupees * 100), currency: 'INR', name: 'Eye Safe Kids',
+    description: label + ' of eye protection', theme: { color: '#0f8a74' },
+    handler: async r => {
+      try {
+        const res = await fetch('/api/rzp/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error || 'Could not confirm the payment');
+        done();
+      } catch (e) { err(e.message + '. If money was taken, it will be added within a few minutes — or write to support.scankar@gmail.com.'); }
+    },
+    modal: { ondismiss: () => err('Payment not finished. You can try again.') },
+  });
+  rz.on('payment.failed', r => err((r.error && r.error.description) || 'Payment failed. Please try again.'));
+  rz.open();
+};
+</script>
+</body>
+</html>

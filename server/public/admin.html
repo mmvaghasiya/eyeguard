@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Eye Safe Kids · Admin</title>
+<style>
+  :root { --ink:#10292c; --muted:#5d7477; --line:#e2ebec; --bg:#f3f7f7; --card:#fff; --pri:#0f8a74; --pri-soft:#e2f4ef; --warn:#b4570b; --warn-soft:#fdf0e3; --bad:#c0392b; --bad-soft:#fbe9e7; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:650; }
+  header .who { margin-left:auto; font-size:13px; opacity:.8; }
+  nav { display:flex; gap:4px; padding:10px 16px 0; flex-wrap:wrap; }
+  nav button { border:0; background:none; padding:9px 14px; border-radius:10px 10px 0 0; font:inherit; color:var(--muted); cursor:pointer; }
+  nav button.on { background:var(--card); color:var(--ink); font-weight:600; }
+  main { background:var(--card); margin:0 16px 24px; border-radius:0 14px 14px 14px; padding:20px; min-height:60vh; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; }
+  .tile { border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .tile b { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
+  .tile span { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:.03em; }
+  td.num { font-variant-numeric:tabular-nums; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#f7fbfb; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px; font-weight:600; }
+  .paid { background:var(--pri-soft); color:var(--pri); } .trial, .free { background:#e8f0fb; color:#2b5a9a; }
+  .bonus { background:#f1e8fb; color:#6c3aa8; } .expired { background:var(--warn-soft); color:var(--warn); } .banned { background:var(--bad-soft); color:var(--bad); }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); }
+  textarea { width:100%; min-height:70px; }
+  button.b { border:0; background:var(--pri); color:#fff; padding:9px 16px; border-radius:10px; font:inherit; font-weight:600; cursor:pointer; }
+  button.s { background:var(--pri-soft); color:var(--pri); } button.d { background:var(--bad-soft); color:var(--bad); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .muted { color:var(--muted); } .err { color:var(--bad); }
+  .form { display:grid; grid-template-columns:minmax(180px,260px) 1fr; gap:10px 16px; align-items:center; max-width:760px; }
+  .form label { color:var(--muted); }
+  .bar { display:flex; align-items:flex-end; gap:3px; height:90px; margin-top:8px; }
+  .bar div { flex:1; background:var(--pri); border-radius:3px 3px 0 0; min-height:2px; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  #login { max-width:380px; margin:12vh auto; background:var(--card); padding:30px; border-radius:16px; text-align:center; }
+  .switch { display:flex; gap:8px; align-items:center; }
+  @media (max-width:640px) { main { margin:0 8px 16px; padding:14px; } .form { grid-template-columns:1fr; } .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h2 style="margin-top:0">Eye Safe Kids admin</h2>
+  <p class="muted">Sign in with the admin Google account.</p>
+  <button class="b" id="signin">Sign in with Google</button>
+  <p class="err" id="loginErr"></p>
+</div>
+<div id="app" hidden>
+  <header><h1>👁 Eye Safe Kids · Admin</h1><span class="who" id="who"></span><button class="b s" id="signout">Sign out</button></header>
+  <nav id="tabs">
+    <button data-t="overview" class="on">Overview</button><button data-t="phones">Phones</button>
+    <button data-t="payments">Payments</button><button data-t="referrals">Referrals</button><button data-t="settings">Plans &amp; settings</button>
+  </nav>
+  <main id="main"><p class="muted">Loading…</p></main>
+</div>
+
+<script src="/__/firebase/10.14.1/firebase-app-compat.js"></script>
+<script src="/__/firebase/10.14.1/firebase-auth-compat.js"></script>
+<script src="/__/firebase/init.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const date = ms => ms ? new Date(ms).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }) : '—';
+const ago = ms => { if (!ms) return '—'; const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const rs = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+let tab = 'overview', cfg = null;
+
+async function api(path, body) {
+  const t = await firebase.auth().currentUser.getIdToken();
+  const r = await fetch('/api/' + path, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + t }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Error ' + r.status));
+  return j;
+}
+
+firebase.auth().onAuthStateChanged(async u => {
+  $('#login').hidden = !!u; $('#app').hidden = !u;
+  if (!u) return;
+  $('#who').textContent = u.email;
+  try { await show(tab); } catch (e) { $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; if (/admin/i.test(e.message)) { $('#loginErr').textContent = 'This account is not an admin.'; firebase.auth().signOut(); } }
+});
+$('#signin').onclick = () => firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => $('#loginErr').textContent = e.message);
+$('#signout').onclick = () => firebase.auth().signOut();
+$('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); show(t).catch(err => $('#main').innerHTML = '<p class="err">' + esc(err.message) + '</p>'); };
+
+async function show(t) {
+  tab = t; $('#main').innerHTML = '<p class="muted">Loading…</p>';
+  ({ overview, phones, payments, referrals, settings })[t]();
+}
+
+async function overview() {
+  const s = await api('admin/stats'); cfg = s.config;
+  const days = []; for (let i = 29; i >= 0; i--) { const d = new Date(Date.now() + 5.5 * 3600e3 - i * 864e5).toISOString().slice(0, 10).replace(/-/g, ''); days.push(s.newPerDay[d] || 0); }
+  const max = Math.max(1, ...days);
+  $('#main').innerHTML = `
+    ${cfg.paymentsLive ? '' : '<div class="card" style="background:var(--warn-soft);border-color:#f3d6b5"><b>Payments are off.</b> Everyone uses the app free and no trial days are counted. Switch on in <a href="#" onclick="document.querySelector(\'[data-t=settings]\').click();return false">Plans &amp; settings</a> when Google Play subscriptions and Razorpay are ready.</div>'}
+    <div class="grid" style="margin-top:14px">
+      ${[['Phones', s.phones], ['Active today', s.active1], ['Active 7 days', s.active7], ['Paying now', s.paying], ['Play Store installs', s.play], ['APK installs', s.apk],
+         ['Families linked', s.families], ['Referral rewards', s.referrals], ['Revenue 30 days', rs(s.revenue30)], ['Revenue total', rs(s.revenueAll)]]
+        .map(([k, v]) => `<div class="tile"><b>${esc(v)}</b><span>${k}</span></div>`).join('')}
+    </div>
+    <div class="card"><b>New phones per day</b> <span class="muted">· last 30 days</span>
+      <div class="bar">${days.map(n => `<div title="${n}" style="height:${Math.round(n / max * 100)}%"></div>`).join('')}</div></div>`;
+}
+
+async function phones(filter = 'recent', q = '') {
+  const r = await api('admin/devices', { filter, q });
+  $('#main').innerHTML = `
+    <div class="row"><input id="q" placeholder="Phone id, referral code or model" value="${esc(q)}" style="flex:1;min-width:220px">
+      <select id="f">${['recent', 'new', 'paying', 'banned'].map(x => `<option ${x === filter ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <button class="b" id="go">Search</button></div>
+    <table><tr><th>Phone</th><th>Status</th><th class="hide-sm">Edition</th><th class="hide-sm">Version</th><th>Last seen</th><th class="hide-sm">Joined</th></tr>
+    ${r.list.map(d => `<tr class="click" data-id="${esc(d.id)}"><td><b>${esc(d.model || 'Phone')}</b><br><span class="muted">${esc(d.id.slice(0, 10))}… ${d.role ? '· ' + esc(d.role) : ''}</span></td>
+      <td>${pill(d)}<br><span class="muted">${d.until ? 'until ' + date(d.until) : ''}</span></td><td class="hide-sm">${esc(d.edition)}</td>
+      <td class="hide-sm num">3.${esc(d.version)}</td><td>${ago(d.lastSeen)}</td><td class="hide-sm">${date(d.created)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No phones found</td></tr>'}
+    </table>`;
+  $('#go').onclick = () => phones($('#f').value, $('#q').value.trim());
+  $('#q').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
+  document.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => phone(tr.dataset.id));
+}
+const pill = d => d.banned ? '<span class="pill banned">banned</span>' : `<span class="pill ${esc(d.kind)}">${esc(d.kind)}${d.plan && d.kind === 'paid' ? ' · ' + esc(d.plan) : ''}</span>`;
+
+async function phone(id, change) {
+  const r = await api('admin/device', Object.assign({ id }, change || {}));
+  const d = r.device;
+  const kids = d.state && d.state.kids ? d.state.kids.map(k => `${esc(k.name)}: ${k.used} min today${k.daily ? ' of ' + k.daily : ''}`).join('<br>') : '—';
+  $('#main').innerHTML = `
+    <p><a href="#" id="back">← All phones</a></p>
+    <h2 style="margin:0">${esc(d.model || 'Phone')} ${pill(d)}</h2><p class="muted">${esc(d.id)}</p>
+    <div class="form">
+      <label>Edition · version · language</label><div>${esc(d.edition)} · 3.${esc(d.version)} · ${esc(d.lang)}</div>
+      <label>Joined · first use · last seen</label><div>${date(d.created)} · ${date(d.firstUse)} · ${ago(d.lastSeen)} (${d.activeDays} active days)</div>
+      <label>Can use the app until</label><div>${d.until ? date(d.until) : 'free (payments off)'}</div>
+      <label>Paid until · bonus · admin days</label><div>${date(d.paidUntil)} · ${date(d.bonusUntil)} · ${date(d.adminUntil)}</div>
+      <label>Plan · paid via</label><div>${esc(d.plan || '—')} · ${esc(d.source || '—')}</div>
+      <label>Referral code · used code</label><div>${esc(d.refCode || '—')} · ${esc(d.referredCode || '—')}</div>
+      <label>Family</label><div>${esc(d.role || '—')} ${d.family ? '· ' + esc(d.family) : ''}</div>
+      <label>Children today</label><div>${kids}</div>
+      <label>Note</label><div><textarea id="note">${esc(d.note)}</textarea></div>
+    </div>
+    <div class="row"><button class="b s" data-days="7">+7 free days</button><button class="b s" data-days="30">+30 free days</button><button class="b s" data-days="365">+1 year free</button>
+      <button class="b s" id="clear">Remove admin days</button><button class="b s" id="saveNote">Save note</button>
+      <button class="b d" id="ban">${d.banned ? 'Unban' : 'Ban this phone'}</button></div>
+    <div class="card"><b>Payments</b>
+      <table><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Via</th><th>Reference</th></tr>
+      ${r.payments.map(p => `<tr><td>${date(p.at)}</td><td>${esc(p.plan)}</td><td class="num">${rs(p.rupees)}</td><td>${esc(p.source)}</td><td class="muted">${esc(p.ref)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No payments</td></tr>'}</table></div>`;
+  $('#back').onclick = e => { e.preventDefault(); phones(); };
+  document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => phone(id, { addDays: Number(b.dataset.days) }));
+  $('#clear').onclick = () => phone(id, { clearDays: true });
+  $('#saveNote').onclick = () => phone(id, { note: $('#note').value });
+  $('#ban').onclick = () => { if (d.banned || confirm('Ban this phone? The app will stop protecting on it.')) phone(id, { ban: !d.banned }); };
+}
+
+async function payments() {
+  const r = await api('admin/payments');
+  const total = r.list.reduce((a, p) => a + (p.rupees || 0), 0);
+  $('#main').innerHTML = `<p class="muted">Last ${r.list.length} payments · ${rs(total)}. Google Play pays out after its fee; Razorpay after its fee. Refunds are done in the Play Console or the Razorpay dashboard.</p>
+    <table><tr><th>Date</th><th>Phone</th><th>Plan</th><th>Amount</th><th>Via</th><th class="hide-sm">Reference</th></tr>
+    ${r.list.map(p => `<tr class="click" data-id="${esc(p.did)}"><td>${date(p.at)}</td><td>${esc(String(p.did).slice(0, 8))}…</td><td>${esc(p.plan)}</td><td class="num">${rs(p.rupees)}</td><td>${esc(p.source)}</td><td class="hide-sm muted">${esc(p.ref)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No payments yet</td></tr>'}</table>`;
+  document.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => phone(tr.dataset.id));
+}
+
+async function referrals() {
+  const r = await api('admin/referrals');
+  $('#main').innerHTML = `<p class="muted">Each line: both phones got the free days.</p>
+    <table><tr><th>Date</th><th>Code</th><th>From</th><th>To</th><th>Days each</th></tr>
+    ${r.list.map(x => `<tr><td>${date(x.at)}</td><td>${esc(x.code)}</td><td class="click" data-id="${esc(x.from)}">${esc(String(x.from).slice(0, 8))}…</td><td class="click" data-id="${esc(x.to)}">${esc(String(x.to).slice(0, 8))}…</td><td class="num">${esc(x.days)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No referrals yet</td></tr>'}</table>`;
+  document.querySelectorAll('td.click').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => phone(td.dataset.id); });
+}
+
+async function settings(set) {
+  const r = await api('admin/config', set ? { set } : {}); const c = r.config; cfg = c;
+  $('#main').innerHTML = `
+    ${set ? '<p style="color:var(--pri)"><b>Saved.</b> Phones pick this up within a few hours (or when the app is opened).</p>' : ''}
+    <div class="form">
+      <label>Payments</label><div class="switch"><input type="checkbox" id="live" ${c.paymentsLive ? 'checked' : ''}> <span>${c.paymentsLive ? 'On since ' + date(c.launchAt) : 'Off — everyone free, trial not counted'}</span></div>
+      <label>Free trial (days)</label><input id="trialDays" type="number" min="0" value="${c.trialDays}">
+      <label>Referral: free days for both</label><input id="referralDays" type="number" min="0" value="${c.referralDays}">
+      <label>Referral: given after the new phone used the app on</label><div><input id="referralMinDays" type="number" min="1" value="${c.referralMinDays}" style="width:90px"> different days</div>
+      <label>Referral rewards per person per year (max)</label><input id="referralMaxPerYear" type="number" min="0" value="${c.referralMaxPerYear}">
+      <label>Keeps working offline after time ends (days)</label><input id="graceDays" type="number" min="0" value="${c.graceDays}">
+      <label>Ask phones below this version to update</label><div>3.<input id="minVersion" type="number" min="0" value="${c.minVersion}" style="width:110px"></div>
+      <label>Message on every phone (blank = none)</label><textarea id="announcement" maxlength="300">${esc(c.announcement)}</textarea>
+    </div>
+    <div class="card"><b>Plans</b> <span class="muted">· price in ₹; Play product id must match the subscription in the Play Console (price there is set in the Play Console)</span>
+      <table id="plans"><tr><th>Id</th><th>Months</th><th>Price ₹</th><th>Play product id</th></tr>
+      ${c.plans.map(p => `<tr><td>${esc(p.id)}</td><td><input type="number" value="${p.months}" style="width:80px"></td><td><input type="number" value="${p.rupees}" style="width:90px"></td><td><input value="${esc(p.play)}"></td></tr>`).join('')}</table></div>
+    <div class="row"><button class="b" id="save">Save settings</button></div>`;
+  $('#save').onclick = () => {
+    const live = $('#live').checked;
+    if (live && !c.paymentsLive && !confirm('Switch payments on? From today every phone counts its ' + $('#trialDays').value + '-day free trial, then needs a plan.')) return;
+    const plans = [...document.querySelectorAll('#plans tr')].slice(1).map((tr, i) => { const inp = tr.querySelectorAll('input'); return { id: c.plans[i].id, months: +inp[0].value, rupees: +inp[1].value, play: inp[2].value.trim() }; });
+    const s = { paymentsLive: live, announcement: $('#announcement').value, plans };
+    for (const k of ['trialDays', 'referralDays', 'referralMinDays', 'referralMaxPerYear', 'graceDays', 'minVersion']) s[k] = Number($('#' + k).value);
+    settings(s);
+  };
+}
+</script>
+</body>
+</html>
