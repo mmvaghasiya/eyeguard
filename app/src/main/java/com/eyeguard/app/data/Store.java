@@ -48,6 +48,16 @@ public final class Store {
     public boolean gentleFirst = true;
     /** Keep darkening during phone and video calls (default). Off = no warnings while a call is on. */
     public boolean protectInCalls = true;
+    /** Bedtime: kids' apps are blocked between these times (minutes since midnight). */
+    public boolean bedtimeOn = false;
+    public int bedStartMin = 21 * 60 + 30, bedEndMin = 6 * 60 + 30;
+
+    /** Bedtime or any daily screen-time limit is set. */
+    public boolean timeRulesOn() {
+        if (bedtimeOn || everyone.dailyLimitMin > 0) return true;
+        for (Person p : people) if (!p.parent && p.rules.dailyLimitMin > 0) return true;
+        return false;
+    }
     /** Add apps that are used a lot today to the protected apps (never ones the parent removed). */
     public boolean autoAddApps = true;
     public int autoAddMinutes = 30;
@@ -119,6 +129,9 @@ public final class Store {
         darkMode = sp.getInt("darkMode", 1);
         gentleFirst = sp.getBoolean("gentleFirst", true);
         protectInCalls = sp.getBoolean("protectInCalls", true);
+        bedtimeOn = sp.getBoolean("bedtimeOn", false);
+        bedStartMin = sp.getInt("bedStart", bedStartMin);
+        bedEndMin = sp.getInt("bedEnd", bedEndMin);
         autoAddApps = sp.getBoolean("autoAddApps", true);
         autoAddMinutes = sp.getInt("autoAddMinutes", 30);
         removedApps.clear();
@@ -204,6 +217,7 @@ public final class Store {
                     .putInt("darkMode", darkMode)
                     .putBoolean("gentleFirst", gentleFirst)
                     .putBoolean("protectInCalls", protectInCalls)
+                    .putBoolean("bedtimeOn", bedtimeOn).putInt("bedStart", bedStartMin).putInt("bedEnd", bedEndMin)
                     .putBoolean("autoAddApps", autoAddApps)
                     .putInt("autoAddMinutes", autoAddMinutes)
                     .putString("removedApps", new JSONArray(removedApps).toString())

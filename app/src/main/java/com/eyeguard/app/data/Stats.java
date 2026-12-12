@@ -33,7 +33,9 @@ public final class Stats {
             for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
                 String k = it.next();
                 org.json.JSONArray a = o.getJSONArray(k);
-                today.put(k, new long[]{a.getLong(0), a.getLong(1), a.getLong(2)});
+                long[] r = new long[4];
+                for (int i = 0; i < Math.min(4, a.length()); i++) r[i] = a.getLong(i);
+                today.put(k, r);
             }
         } catch (Exception ignored) {}
     }
@@ -41,15 +43,17 @@ public final class Stats {
     private long[] row(String id) {
         if (!dayKey().equals(day)) { flush(); load(); }
         long[] r = today.get(id);
-        if (r == null) { r = new long[3]; today.put(id, r); }
+        if (r == null) { r = new long[4]; today.put(id, r); }
         return r;
     }
 
     public synchronized void tooClose(String id) { row(id)[0]++; maybeFlush(); }
     public synchronized void blockedMs(String id, long ms) { row(id)[1] += ms; maybeFlush(); }
     public synchronized void watchingMs(String id, long ms) { row(id)[2] += ms; maybeFlush(); }
+    /** Time with a kids' app open and the screen on (for daily screen-time limits). */
+    public synchronized void screenMs(String id, long ms) { if (ms > 0) { row(id)[3] += ms; maybeFlush(); } }
 
-    /** {times too close, ms blocked, ms watching} for today. */
+    /** {times too close, ms blocked, ms watching, ms screen time} for today. */
     public synchronized long[] get(String id) { return row(id).clone(); }
 
     private void maybeFlush() {
@@ -70,17 +74,17 @@ public final class Stats {
         } catch (Exception ignored) {}
     }
 
-    /** {times too close, ms blocked, ms watching} added up over the last 7 days (today included). */
+    /** {times too close, ms blocked, ms watching, ms screen time} added up over the last 7 days (today included). */
     public synchronized long[] week(String id) {
         flush();
-        long[] sum = new long[3];
+        long[] sum = new long[4];
         java.util.Calendar cal = java.util.Calendar.getInstance();
         SimpleDateFormat f = new SimpleDateFormat("yyyyMMdd", Locale.US);
         for (int i = 0; i < 7; i++) {
             try {
                 JSONObject o = new JSONObject(sp.getString("stats_" + f.format(cal.getTime()), "{}"));
                 org.json.JSONArray a = o.optJSONArray(id);
-                if (a != null) for (int k = 0; k < 3; k++) sum[k] += a.getLong(k);
+                if (a != null) for (int k = 0; k < Math.min(4, a.length()); k++) sum[k] += a.getLong(k);
             } catch (Exception ignored) {}
             cal.add(java.util.Calendar.DAY_OF_MONTH, -1);
         }

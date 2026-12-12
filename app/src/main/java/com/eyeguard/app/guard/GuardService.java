@@ -164,6 +164,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         com.eyeguard.app.UpdateJob.schedule(this);
         fg = new ForegroundApp(this);
         lock = new AppLock(this, store);
+        timeRules = new TimeRules(this, store);
         updateCamera();
         main.post(poll);
     }
@@ -207,6 +208,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             // Lock, screen off and unlock always start fresh: no warning left on screen, camera restarted.
             resetAll();
             if (!screenOn && lock != null) lock.relockAll();   // locked phone: every locked app asks again
+            if (!screenOn && timeRules != null) timeRules.pause();
             if (screenOn) main.post(poll);
         }
     };
@@ -282,7 +284,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private boolean appOk() {
         usageMissing = false;
         boolean allowed = ForegroundApp.allowed(this);
-        fgPkg = allowed && (store.onlyChosenApps || store.appLockOn) ? fg.get() : "";
+        fgPkg = allowed && (store.onlyChosenApps || store.appLockOn || store.timeRulesOn()) ? fg.get() : "";
         if (!store.onlyChosenApps) return true;
         if (!allowed) { usageMissing = true; return false; }   // can't tell: stay off
         return !fgPkg.isEmpty() && store.apps.contains(fgPkg);
@@ -308,6 +310,15 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         boolean app = base && appOk();
         // App Lock comes first: a locked app is covered at once, and eye checks pause meanwhile.
         lockUp = screenOn && !paused && lock != null && lock.onForeground(fgPkg);
+        // Bedtime and daily screen time (after App Lock): a "time's up" screen also pauses eye checks.
+        boolean timeUp = !lockUp && screenOn && !paused && timeRules != null && licensed
+                && store.timeRulesOn() && timeRules.tick(fgPkg, this::currentUser, parentInFront());
+        if (!store.timeRulesOn() && timeRules != null) timeRules.hide();
+        if (timeUp) {
+            if (state != NONE) endBlock(now);
+            hideOverlay();
+            app = false;
+        }
         if (lockUp) {
             if (state != NONE) endBlock(now);
             hideOverlay();
@@ -585,6 +596,37 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             }
         }
         return due;
+    }
+
+    // ------------------------------------------------------------------ who is using the phone (for screen time)
+    private TimeRules timeRules;
+
+    /** The child recognised most recently (10 min), or the only child, or "everyone else". */
+    private String currentUser() {
+        long now = SystemClock.elapsedRealtime();
+        String best = null;
+        long bestAt = 0;
+        for (Map.Entry<String, Long> e : lastSeenAt.entrySet()) {
+            com.eyeguard.app.data.Person p = store.find(e.getKey());
+            if (p == null || p.parent) continue;
+            if (now - e.getValue() < 10 * 60_000L && e.getValue() > bestAt) { best = p.id; bestAt = e.getValue(); }
+        }
+        if (best != null) return best;
+        String only = null;
+        int kids = 0;
+        for (com.eyeguard.app.data.Person p : store.people) if (!p.parent) { kids++; only = p.id; }
+        return kids == 1 ? only : Stats.EVERYONE;
+    }
+
+    /** A parent was recognised in the last 3 minutes and more recently than any child: no limits for them. */
+    private boolean parentInFront() {
+        long now = SystemClock.elapsedRealtime(), parentAt = 0, childAt = 0;
+        for (Map.Entry<String, Long> e : lastSeenAt.entrySet()) {
+            com.eyeguard.app.data.Person p = store.find(e.getKey());
+            if (p == null) continue;
+            if (p.parent) parentAt = Math.max(parentAt, e.getValue()); else childAt = Math.max(childAt, e.getValue());
+        }
+        return parentAt > 0 && now - parentAt < 3 * 60_000L && parentAt >= childAt;
     }
 
     private Rules rulesOf(String who) {

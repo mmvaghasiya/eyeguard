@@ -44,7 +44,9 @@ final class WeeklySummary {
                 long[] w = st.stats.week(p.id);
                 b.append(p.name).append(": ")
                         .append(w[0] == 0 ? L.t("no too-close warnings") : L.f("%d too-close warnings", w[0]))
-                        .append(" · ").append(L.f("%s watching", Stats.minutes(w[2]))).append('\n');
+                        .append(" · ").append(L.f("%s in kids' apps", Stats.minutes(w[3] > 0 ? w[3] : w[2])));
+                if (p.rules.dailyLimitMin > 0) b.append(" · ").append(L.f("limit %s a day", Stats.minutes(p.rules.dailyLimitMin * 60000L)));
+                b.append('\n');
             }
             if (st.appLockOn) {
                 long weekAgo = System.currentTimeMillis() - 7L * 24 * 3600 * 1000;

@@ -37,6 +37,8 @@ public final class PersonActivity extends Activity {
     private static final int[] BREAK_MIN = {0, 10, 15, 20, 30, 45, 60, 90};
     private static final int[] BREAK_SEC = {10, 20, 30, 60};
     private static final int[] DELAYS = {3, 5, 10, 20};
+    private static final int[] LIMIT_MIN = {0, 30, 60, 90, 120, 180};
+    private static final int[] WEEKEND_PLUS = {0, 30, 60, 120};
     private Store st;
     private Person p;
     private Rules rules;
@@ -175,8 +177,53 @@ public final class PersonActivity extends Activity {
         Ui.switchRow(this, br, "\uD83D\uDCA1", Ui.WARN_SOFT, "Dark-room reminder", "Ask to switch on a light when watching in the dark",
                 rules.darkRoom, (sw, v) -> { rules.darkRoom = v; save(); });
 
+        if (everyone || !p.parent) screenTime(body);
         faceSection(body);
         footer(body);
+    }
+
+    /** Daily screen time: one tap for weekdays, one for weekends, today's use shown above. */
+    private void screenTime(LinearLayout body) {
+        String id = everyone ? com.eyeguard.app.data.Stats.EVERYONE : p.id;
+        Ui.section(this, body, "Daily screen time");
+        LinearLayout c = Ui.card(this, body);
+        long used = st.stats.get(id)[3] / 60000;
+        long left = com.eyeguard.app.guard.TimeRules.minutesLeft(this, st, id);
+        Ui.note(this, c, left >= 0 ? L.f("Today: %1$d min used · %2$d min left", used, left) : L.f("Today: %d min in kids' apps", used));
+        Ui.note(this, c, "Time in kids' apps per day. When it's up, those apps show a \"Time's up\" screen; calls and the home screen still work. With the parent PIN you can give more time.");
+        String[] lb = new String[LIMIT_MIN.length + 1];
+        int sel = LIMIT_MIN.length;
+        for (int i = 0; i < LIMIT_MIN.length; i++) {
+            lb[i] = LIMIT_MIN[i] == 0 ? L.t("No limit") : LIMIT_MIN[i] % 60 == 0 ? L.f("%d h", LIMIT_MIN[i] / 60)
+                    : LIMIT_MIN[i] > 60 ? L.f("%d h %d min", LIMIT_MIN[i] / 60, LIMIT_MIN[i] % 60) : L.f("%d min", LIMIT_MIN[i]);
+            if (LIMIT_MIN[i] == rules.dailyLimitMin) sel = i;
+        }
+        lb[LIMIT_MIN.length] = sel == LIMIT_MIN.length ? L.f("Custom: %d min", rules.dailyLimitMin) : L.t("Custom…");
+        Ui.choices(this, c, lb, sel, i -> {
+            if (i < LIMIT_MIN.length) { setLimit(LIMIT_MIN[i]); return; }
+            Ui.askNumber(this, "Minutes per day?", "15 – 600", rules.dailyLimitMin > 0 ? rules.dailyLimitMin : 90,
+                    x -> setLimit(Math.max(15, Math.min(600, Math.round(x)))));
+        });
+        if (rules.dailyLimitMin > 0) {
+            Ui.note(this, c, "Saturday and Sunday:");
+            String[] wl = {L.t("Same"), L.t("+30 min"), L.t("+1 h"), L.t("+2 h")};
+            int ws = 0;
+            for (int i = 1; i < WEEKEND_PLUS.length; i++) if (rules.weekendLimitMin == rules.dailyLimitMin + WEEKEND_PLUS[i]) ws = i;
+            Ui.choices(this, c, wl, ws, i -> {
+                rules.weekendLimitMin = i == 0 ? 0 : rules.dailyLimitMin + WEEKEND_PLUS[i];
+                save();
+                build();
+            });
+            if (!st.hasPin()) Ui.note(this, c, "Tip: set a parent PIN so children can't give themselves more time.");
+        }
+    }
+
+    private void setLimit(int min) {
+        int plus = rules.weekendLimitMin > 0 && rules.dailyLimitMin > 0 ? rules.weekendLimitMin - rules.dailyLimitMin : 0;
+        rules.dailyLimitMin = min;
+        rules.weekendLimitMin = min > 0 && plus > 0 ? min + plus : 0;
+        save();
+        build();
     }
 
     private void faceSection(LinearLayout body) {

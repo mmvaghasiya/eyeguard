@@ -118,6 +118,12 @@ public final class MainActivity extends Activity {
             String sub = p.rules.summary();
             if (p.faces.isEmpty()) sub += "\n⚠ Face not added yet";
             else if (!p.calibrated()) sub += "\nTip: calibrate distance for best accuracy";
+            if (!p.parent) {
+                long used = st.stats.get(p.id)[3];
+                long left = com.eyeguard.app.guard.TimeRules.minutesLeft(this, st, p.id);
+                if (left >= 0) sub += "\n⏱ " + L.f("Today %1$s · %2$d min left", com.eyeguard.app.data.Stats.minutes(used), left);
+                else if (used > 60000) sub += "\n⏱ " + L.f("Today %s in kids' apps", com.eyeguard.app.data.Stats.minutes(used));
+            }
             Ui.row(this, pc, Ui.avatar(this, p.name, 46), p.name, sub, null, v -> openPerson(p.id));
         }
         Ui.button(this, pc, "+  Add a child", true, v -> {

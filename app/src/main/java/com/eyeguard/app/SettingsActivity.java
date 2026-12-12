@@ -37,6 +37,21 @@ public final class SettingsActivity extends Activity {
 
     private boolean advanced;
 
+    private interface MinSink { void set(int minutes); }
+
+    private String hhmm(int m) {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.set(java.util.Calendar.HOUR_OF_DAY, m / 60);
+        k.set(java.util.Calendar.MINUTE, m % 60);
+        return android.text.format.DateFormat.getTimeFormat(this).format(k.getTime());
+    }
+
+    private void pickTime(int m, MinSink sink) {
+        if (!st.parentActive()) return;
+        new android.app.TimePickerDialog(this, (tp, h, mi) -> sink.set(h * 60 + mi), m / 60, m % 60,
+                android.text.format.DateFormat.is24HourFormat(this)).show();
+    }
+
     private void build() {
         LinearLayout body = Ui.screen(this, "Settings", "Only parents can see this page.", true);
 
@@ -72,6 +87,20 @@ public final class SettingsActivity extends Activity {
                 st.protectInCalls ? L.t("On · keeps protecting during phone and video calls")
                         : L.t("Off · no warnings while a call is on"),
                 st.protectInCalls, (sw, on) -> { st.protectInCalls = on; st.save(); build(); });
+        Ui.section(this, body, "Bedtime");
+        LinearLayout bt = Ui.card(this, body);
+        Ui.switchRow(this, bt, "🌙", Ui.PURPLE_SOFT, "Bedtime",
+                st.bedtimeOn ? L.f("On · kids' apps blocked %1$s – %2$s", hhmm(st.bedStartMin), hhmm(st.bedEndMin))
+                        : L.t("Off · block kids' apps at night"),
+                st.bedtimeOn, (sw, on) -> { st.bedtimeOn = on; st.save(); build(); });
+        if (st.bedtimeOn) {
+            Ui.divider(this, bt);
+            Ui.row(this, bt, Ui.icon(this, "😴", Ui.BLUE_SOFT, 40), "Starts", hhmm(st.bedStartMin), null,
+                    v -> pickTime(st.bedStartMin, m -> { st.bedStartMin = m; st.save(); build(); }));
+            Ui.row(this, bt, Ui.icon(this, "☀️", Ui.WARN_SOFT, 40), "Ends", hhmm(st.bedEndMin), null,
+                    v -> pickTime(st.bedEndMin, m -> { st.bedEndMin = m; st.save(); build(); }));
+            Ui.note(this, bt, "Phone calls, the home screen and Eye Safe Kids keep working. With the parent PIN you can allow more time tonight.");
+        }
         Ui.section(this, body, "App Lock");
         LinearLayout alk = Ui.card(this, body);
         Ui.row(this, alk, Ui.icon(this, st.appLockOn ? "🔒" : "🔓", Ui.PURPLE_SOFT, 44), "App Lock",

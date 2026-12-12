@@ -19,6 +19,9 @@ public final class Rules {
     public int breakSec = 20;
     /** Remind to switch on a light when the room is too dark for healthy viewing. */
     public boolean darkRoom = true;
+    /** Daily screen time in kids' apps, minutes (0 = no limit). Weekends can be different (0 = same as weekdays). */
+    public int dailyLimitMin = 0;
+    public int weekendLimitMin = 0;
 
     public JSONObject toJson() throws Exception {
         JSONObject o = new JSONObject();
@@ -30,6 +33,8 @@ public final class Rules {
         o.put("breakEvery", breakEveryMin);
         o.put("breakSec", breakSec);
         o.put("dark", darkRoom);
+        o.put("daily", dailyLimitMin);
+        o.put("weekend", weekendLimitMin);
         return o;
     }
 
@@ -44,6 +49,8 @@ public final class Rules {
         r.breakEveryMin = o.optInt("breakEvery", def.breakEveryMin);
         r.breakSec = o.optInt("breakSec", def.breakSec);
         r.darkRoom = o.optBoolean("dark", def.darkRoom);
+        r.dailyLimitMin = o.optInt("daily", 0);
+        r.weekendLimitMin = o.optInt("weekend", 0);
         return r;
     }
 
