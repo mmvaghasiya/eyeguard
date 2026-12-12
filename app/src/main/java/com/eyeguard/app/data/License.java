@@ -8,11 +8,10 @@ import java.util.Locale;
 
 /**
  * Free trial and paid plans. One licence belongs to one phone (identified by this app's device ID).
- * While {@link #PAYMENTS_LIVE} is false (Razorpay not connected yet) everything stays free.
+ * The server decides (see Cloud); while payments are switched off there, everything stays free.
  */
 public final class License {
     /** Switch on once the Razorpay licence server is running. */
-    public static final boolean PAYMENTS_LIVE = false;
     public static final int TRIAL_DAYS = 30;
     private static final long DAY = 24L * 3600 * 1000;
 
@@ -37,42 +36,58 @@ public final class License {
         return c.getApplicationContext().getSharedPreferences("eyeguard_license", Context.MODE_PRIVATE);
     }
 
-    /**
-     * Trial clock: starts the first time the app runs with payments switched on (so everyone who
-     * installed during early access also gets the full trial after launch); never runs backwards if
-     * the phone's date is changed. While payments are off, nothing counts.
-     */
-    private static long usedMs(Context c) {
-        if (!PAYMENTS_LIVE) return 0;
-        SharedPreferences sp = sp(c);
-        long now = System.currentTimeMillis();
-        long start = sp.getLong("trialStart2", 0);
-        long maxSeen = Math.max(now, sp.getLong("maxSeen", 0));
-        if (start == 0) { start = now; sp.edit().putLong("trialStart2", start).apply(); }
-        sp.edit().putLong("maxSeen", maxSeen).apply();
-        return Math.max(0, maxSeen - start);
+    private static final long DAY_MS = DAY;
+
+    /** The server's licence answer, or null before the first contact. */
+    private static org.json.JSONObject lic(Context c) { return Cloud.licence(c); }
+
+    public static boolean paymentsLive(Context c) {
+        org.json.JSONObject l = lic(c);
+        return l != null && l.optBoolean("paymentsLive");
     }
 
     public static int trialDaysLeft(Context c) {
-        long left = TRIAL_DAYS * DAY - usedMs(c);
-        return left <= 0 ? 0 : (int) ((left + DAY - 1) / DAY);
+        org.json.JSONObject l = lic(c);
+        return l == null ? TRIAL_DAYS : l.optInt("trialDaysLeft", TRIAL_DAYS);
     }
 
-    /** Paid until (ms since epoch), 0 = not paid. Written by the licence server check. */
-    public static long paidUntil(Context c) { return sp(c).getLong("paidUntil", 0); }
+    /** Paid until (ms since epoch), 0 = not paid. */
+    public static long paidUntil(Context c) {
+        org.json.JSONObject l = lic(c);
+        return l != null && "paid".equals(l.optString("kind")) ? l.optLong("until") : 0;
+    }
 
     public static boolean paid(Context c) { return paidUntil(c) > System.currentTimeMillis(); }
 
-    /** May protection run? */
+    /**
+     * May protection run? Yes while payments are off, during the trial, paid or free days, and for a few
+     * days more when the phone is offline (so a child can't stop it by switching the internet off, and a
+     * parent isn't cut off by a missed check). The server decides; this only reads its last answer.
+     */
     public static boolean allowed(Context c) {
-        return !PAYMENTS_LIVE || paid(c) || trialDaysLeft(c) > 0;
+        org.json.JSONObject l = lic(c);
+        if (l == null || !l.optBoolean("paymentsLive")) return true;
+        if (l.optBoolean("banned")) return false;
+        if (l.optBoolean("active")) {
+            long until = l.optLong("until");
+            return until == 0 || System.currentTimeMillis() < until + l.optInt("graceDays", 3) * DAY_MS;
+        }
+        return false;
     }
 
     public static String statusLine(Context c) {
-        if (paid(c)) return com.eyeguard.app.L.t("Premium active until") + " " + java.text.DateFormat.getDateInstance().format(new java.util.Date(paidUntil(c)));
-        int d = trialDaysLeft(c);
-        if (!PAYMENTS_LIVE) return com.eyeguard.app.L.f("Early access · free for now · %d days free after launch", TRIAL_DAYS);
-        return d > 0 ? com.eyeguard.app.L.f("Free trial · %d days left", d) : com.eyeguard.app.L.t("Trial ended · choose a plan");
+        org.json.JSONObject l = lic(c);
+        java.text.DateFormat df = java.text.DateFormat.getDateInstance();
+        if (l == null || !l.optBoolean("paymentsLive"))
+            return com.eyeguard.app.L.f("Early access · free for now · %d days free after launch", trialDaysLeft(c));
+        String kind = l.optString("kind");
+        String until = df.format(new java.util.Date(l.optLong("until")));
+        switch (kind) {
+            case "paid": return com.eyeguard.app.L.t("Premium active until") + " " + until;
+            case "bonus": return com.eyeguard.app.L.f("Free until %s", until);
+            case "trial": return com.eyeguard.app.L.f("Free trial · %d days left", l.optInt("trialDaysLeft"));
+            default: return com.eyeguard.app.L.t("Trial ended · choose a plan");
+        }
     }
 
     /** Short ID shown to the parent; a licence is tied to this phone. */

@@ -45,7 +45,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- back from the payment page -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="eyesafekids" android:host="paid" />
+            </intent-filter>
         </activity>
+        <activity android:name=".FamilyActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".PlansActivity" android:exported="false" />

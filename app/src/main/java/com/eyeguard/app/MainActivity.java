@@ -33,6 +33,16 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i != null && i.getData() != null && "eyesafekids".equals(i.getData().getScheme()))
+            com.eyeguard.app.data.Cloud.maybeSync(this, 0, () -> {
+                build();
+                android.widget.Toast.makeText(this, L.t("Thank you! Your plan is active."), android.widget.Toast.LENGTH_LONG).show();
+            });
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (!st.setupDone) {
@@ -44,6 +54,7 @@ public final class MainActivity extends Activity {
         if (st.wantRunning && Perms.ok(this, Perms.CAMERA)) GuardService.start(this);   // also renews camera access
         Updater.maybeCheck(this);
         UpdateJob.schedule(this);
+        com.eyeguard.app.data.Cloud.maybeSync(this, 60_000L, this::build);
         build();
         h.postDelayed(this::build, 700); // pick up the service status
     }
@@ -52,6 +63,32 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         h.removeCallbacksAndMessages(null);
+    }
+
+    /** Message from us (admin panel) and "please update" when this version is too old. */
+    private void serverNotes(LinearLayout body) {
+        org.json.JSONObject last = com.eyeguard.app.data.Cloud.last(this);
+        if (last == null) return;
+        String msg = last.optString("announcement");
+        if (!msg.isEmpty()) {
+            LinearLayout c = Ui.card(this, body);
+            c.setBackground(Ui.round(Ui.BLUE_SOFT, Ui.dp(this, 22)));
+            Ui.row(this, c, Ui.icon(this, "📣", Color.WHITE, 40), "Eye Safe Kids", msg, null, null);
+        }
+        int min = last.optInt("minVersion");
+        int mine = 0;
+        try { mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception ignored) {}
+        if (min > 0 && mine > 0 && mine < min) {
+            LinearLayout c = Ui.card(this, body);
+            c.setBackground(Ui.round(Ui.WARN_SOFT, Ui.dp(this, 22)));
+            Ui.row(this, c, Ui.icon(this, "⬆️", Color.WHITE, 40), "Please update Eye Safe Kids",
+                    "A newer version fixes problems on some phones.", null, v -> {
+                        if (Updater.enabled(this)) Updater.maybeCheck(this);
+                        else try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + getPackageName())));
+                        } catch (Exception ignored) {}
+                    });
+        }
     }
 
     private void build() {
@@ -81,11 +118,17 @@ public final class MainActivity extends Activity {
         Ui.space(this, body, 18);
 
         hero(body);
+        serverNotes(body);
 
         if (parent) {
             LinearLayout lc = Ui.card(this, body);
             Ui.row(this, lc, Ui.icon(this, "\uD83D\uDC51", Ui.WARN_SOFT, 44), License.paid(this) ? "Premium" : "Eye Safe Kids Premium",
                     License.statusLine(this), null, v -> startActivity(new Intent(this, PlansActivity.class)));
+            Ui.divider(this, lc);
+            boolean pp = com.eyeguard.app.data.Cloud.isParentPhone(this), cp = com.eyeguard.app.data.Cloud.isChildPhone(this);
+            Ui.row(this, lc, Ui.icon(this, "👨‍👩‍👧", Ui.PURPLE_SOFT, 44), "Family link",
+                    pp ? L.t("Manage your children's phones") : cp ? L.t("Linked to a parent's phone ✓")
+                            : L.t("Control your child's phone from your phone"), null, v -> open(FamilyActivity.class));
         }
 
         if (!parent) {

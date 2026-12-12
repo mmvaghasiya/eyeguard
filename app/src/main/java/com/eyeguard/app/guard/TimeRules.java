@@ -148,6 +148,7 @@ public final class TimeRules {
         lastWho = who;
         if (view == null) st.stats.screenMs(who, dt);   // time behind the block screen doesn't count
 
+        if (st.remotePause) { show("pause", who); return true; }
         if (bedtimeNow(c, st)) { show("bed", who); return true; }
         long left = minutesLeft(c, st, who);
         if (left == 0) { show("time", who); return true; }
@@ -205,7 +206,7 @@ public final class TimeRules {
         shownKey = key;
         pin.setLength(0);
         Person p = st.find(who);
-        boolean bed = kind.equals("bed");
+        boolean bed = kind.equals("bed"), paused = kind.equals("pause");
 
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -214,11 +215,15 @@ public final class TimeRules {
         int pad = Ui.dp(c, 28);
         box.setPadding(pad, pad, pad, pad);
 
-        text(box, bed ? "🌙" : "⏰", 58, Color.WHITE, false);
-        text(box, bed ? L.t("Bedtime") : (p != null ? L.f("Time's up for today, %s", p.name) : L.t("Screen time is up for today")),
-                24, Color.WHITE, true);
-        text(box, bed ? L.t("Time to rest your eyes. See you in the morning!")
+        text(box, paused ? "⏸️" : bed ? "🌙" : "⏰", 58, Color.WHITE, false);
+        text(box, paused ? L.t("Paused by a parent") : bed ? L.t("Bedtime")
+                : (p != null ? L.f("Time's up for today, %s", p.name) : L.t("Screen time is up for today")), 24, Color.WHITE, true);
+        text(box, paused ? L.t("Kids' apps are paused for now. Calls and the home screen still work.")
+                : bed ? L.t("Time to rest your eyes. See you in the morning!")
                 : L.t("Great job today. Rest your eyes and play outside!"), 15, 0xFFB8CCCF, false);
+        if (paused) {
+            text(box, L.t("A parent can resume from their phone, or with the PIN here."), 13, 0xFF8FA7AB, false);
+        }
         if (st.hasPin()) {
             text(box, L.t("Parent: enter the PIN to give more time"), 13, 0xFF8FA7AB, false);
             dots = text(box, "", 28, Color.WHITE, true);
@@ -242,7 +247,7 @@ public final class TimeRules {
                     int s = Ui.dp(c, 62), m = Ui.dp(c, 7);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s, s);
                     lp.setMargins(m, m, m, m);
-                    b.setOnClickListener(v -> key(kk, bed, who));
+                    b.setOnClickListener(v -> key(kk, paused ? null : bed, who));
                     row.addView(b, lp);
                 }
                 box.addView(row);
@@ -275,7 +280,8 @@ public final class TimeRules {
         }
     }
 
-    private void key(String k, boolean bed, String who) {
+    /** bed: true = bedtime, false = daily limit, null = paused by a parent. */
+    private void key(String k, Boolean bed, String who) {
         if (status != null) status.setText("");
         if (k.equals("⌫")) { if (pin.length() > 0) pin.setLength(pin.length() - 1); }
         else if (k.equals("✓")) { check(bed, who); return; }
@@ -286,7 +292,7 @@ public final class TimeRules {
         if (pin.length() >= 4 && st.checkPin(pin.toString())) check(bed, who);
     }
 
-    private void check(boolean bed, String who) {
+    private void check(Boolean bed, String who) {
         if (st.hasPin() && st.checkPin(pin.toString())) {
             pin.setLength(0);
             if (dots != null) dots.setText("");
@@ -298,8 +304,15 @@ public final class TimeRules {
         if (dots != null) dots.setText("");
     }
 
-    private void showGrants(boolean bed, String who) {
+    private void showGrants(Boolean bedOrNull, String who) {
         grantRow.removeAllViews();
+        if (bedOrNull == null) {               // paused by a parent: the PIN resumes
+            st.remotePause = false;
+            st.save();
+            hide();
+            return;
+        }
+        final boolean bed = bedOrNull;
         text(grantRow, L.t("Give more time:"), 15, Color.WHITE, true);
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER);

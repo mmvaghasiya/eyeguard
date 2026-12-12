@@ -8,14 +8,14 @@ import android.content.ComponentName;
 import android.content.Context;
 
 /**
- * Checks for a new version every few hours in the background, even if nobody opens Eye Safe Kids
- * (Android runs it when the phone has internet). Not used in the Play edition: Play updates it.
+ * Every few hours in the background, even if nobody opens Eye Safe Kids (Android runs it when the
+ * phone has internet): checks in with the server (licence, family changes) and, in the APK edition,
+ * checks for a new version (the Play edition is updated by Play).
  */
 public final class UpdateJob extends JobService {
     private static final int ID = 4711;
 
     public static void schedule(Context c) {
-        if (!Updater.enabled(c)) return;
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if (js.getPendingJob(ID) != null) return;
@@ -29,8 +29,12 @@ public final class UpdateJob extends JobService {
 
     @Override
     public boolean onStartJob(final JobParameters p) {
-        if (!Updater.enabled(this)) return false;
-        Updater.checkNow(this, m -> jobFinished(p, false));
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try { com.eyeguard.app.data.Cloud.syncNow(app); } catch (Exception ignored) {}
+            if (Updater.enabled(app)) Updater.checkNow(app, m -> jobFinished(p, false));
+            else jobFinished(p, false);
+        }, "update-job").start();
         return true;
     }
 

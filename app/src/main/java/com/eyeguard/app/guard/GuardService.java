@@ -236,6 +236,10 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     AutoApps.check(GuardService.this, store);
                 }
                 if (t - lastWeekly > 15 * 60 * 1000L) { lastWeekly = t; WeeklySummary.maybeSend(GuardService.this, store); }
+                if (t - lastCloud > 30_000L) {   // licence and parent's changes (child phones: every ~2 min)
+                    lastCloud = t;
+                    com.eyeguard.app.data.Cloud.maybeSync(GuardService.this, com.eyeguard.app.data.Cloud.gap(GuardService.this), null);
+                }
                 updateCamera();
             } catch (Throwable t) {
                 com.eyeguard.app.data.ErrorLog.record("protection loop", t);
@@ -277,7 +281,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     /** True only while one of the chosen apps is in front (or when the parent chose "every app"). */
     private AppLock lock;
-    private long lastWeekly;
+    private long lastWeekly, lastCloud;
     private long lastAutoApps = -AutoApps.CHECK_EVERY_MS + 60_000L;   // first check a minute after start
     private volatile boolean lockUp;
 

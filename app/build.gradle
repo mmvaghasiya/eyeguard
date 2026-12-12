@@ -54,4 +54,8 @@ android {
         noCompress 'nnm'
     }
 }
-// No third-party libraries: the face AI runs on a small built-in engine (nn/NnModel.java).
+// The face AI runs on a small built-in engine (nn/NnModel.java). The only library is Google Play
+// Billing, in the Play edition, for subscriptions (Play's rules); the APK edition pays with Razorpay.
+dependencies {
+    playImplementation 'com.android.billingclient:billing:8.0.0'
+}

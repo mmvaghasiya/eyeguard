@@ -129,6 +129,13 @@ public final class SettingsActivity extends Activity {
                             .setNegativeButton(L.t("Cancel"), null).show());
         }
 
+        Ui.section(this, body, "Family link");
+        LinearLayout fl = Ui.card(this, body);
+        Ui.row(this, fl, Ui.icon(this, "👨‍👩‍👧", Ui.PURPLE_SOFT, 44), "Family link",
+                com.eyeguard.app.data.Cloud.isChildPhone(this) ? L.t("Linked to a parent's phone ✓")
+                        : com.eyeguard.app.data.Cloud.isParentPhone(this) ? L.t("Manage your children's phones")
+                        : L.t("Control your child's phone from your phone"), null,
+                v -> startActivity(new Intent(this, FamilyActivity.class)));
         Ui.section(this, body, "Language");
         LinearLayout lg = Ui.card(this, body);
         String cur = L.chosen(this);
