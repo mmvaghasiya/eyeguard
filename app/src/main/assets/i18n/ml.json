@@ -668,5 +668,12 @@
 "checkEvery2": "പരിശോധിക്കുകEvery2",
 "net.one97.paytm": "net.one97. പണമടയ്ക്കുക .",
 "protectInCalls": "സംരക്ഷിക്കുകInCalls",
-"trialStart2": "വിചാരണ ആരംഭിക്കുക2"
+"trialStart2": "വിചാരണ ആരംഭിക്കുക2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "ഓയ് സേഫ് കിഡ്സ് ഫോണില് ഇപ്പോഴും ഓഫ് ആണോ എന്ന് പിന്നീട് ഓർമ്മിപ്പിക്കും.",
+"Recommended · otherwise the phone's battery saver can stop protection": "ശുപാർശ · അല്ലാത്തപക്ഷം ഫോണിന്റെ ബാറ്ററി സേവർ സംരക്ഷണം തടയാൻ കഴിയും.",
+"Recommended — keeps protection running all day.": "ശുപാർശ — ദിവസം മുഴുവനും സംരക്ഷണം പ്രവർത്തിപ്പിക്കുന്നു.",
+"Skip for now": "അപ്പോളേക്കും ഓടിപ്പോകുക.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "ചില ഫോണുകൾ ബാറ്ററി സംരക്ഷിക്കുന്നതിന് ആപ്ലിക്കേഷനുകൾ അടയ്ക്കുന്നു. ബട്ടൺ ടാപ്പുചെയ്യുക, ഒരു ലിസ്റ്റ് പ്രത്യക്ഷപ്പെടുകയാണെങ്കിൽ Eye Safe Kids തുറക്കുക, തുടർന്ന് 'പശ്ചാത്തല ഉപയോഗം അനുവദിക്കുക' ഓണാക്കുക അല്ലെങ്കിൽ 'അൺലിമിറ്റഡ്' / 'ഒപ്റ്റിമൈസ് ചെയ്യരുത്' തിരഞ്ഞെടുക്കുക. തുടർന്ന് ഇവിടെ മടങ്ങുക. Eye Safe Kids തന്നെ ബാറ്ററി ലൈറ്റ് ആണ്.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'ബാറ്ററി' അല്ലെങ്കിൽ 'ആപ്പ് ബാറ്ററി ഉപയോഗം' ടാപ്പുചെയ്യുക, തുടർന്ന് പശ്ചാത്തല ഉപയോഗം അനുവദിക്കുക അല്ലെങ്കിൽ 'പരിമിതികളില്ലാത്തത്' തിരഞ്ഞെടുക്കുക",
+"batteryVisited": "ബാറ്ററി"
 }

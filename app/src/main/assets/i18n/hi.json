@@ -678,5 +678,12 @@
 "checkEvery2": "जांच करेंEvery2",
 "net.one97.paytm": "net.one97. भुगतान",
 "protectInCalls": "protectInCalls",
-"trialStart2": "परीक्षणStart2"
+"trialStart2": "परीक्षणStart2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "आगे बढ़ें टैप करें. आंख सुरक्षित बच्चे आपको बाद में याद दिलाएंगे अगर फोन अभी भी इसे बंद कर देता है।",
+"Recommended · otherwise the phone's battery saver can stop protection": "अनुशंसित · अन्यथा फोन की बैटरी सेवर सुरक्षा को रोक सकती है",
+"Recommended — keeps protection running all day.": "अनुशंसित — सुरक्षा पूरे दिन चलता रहता है।",
+"Skip for now": "अभी के लिए स्किप",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "कुछ फोन बैटरी बचाने के लिए ऐप्स बंद करते हैं। बटन पर टैप करें, यदि एक सूची दिखाई देती है तो Eye Safe Kids खोलें, फिर 'बैकग्राउंड उपयोग की अनुमति दें' पर स्विच करें या 'अनलिमिटेड' / 'ऑप्टिमाइज़ न करें' चुनें। फिर यहां वापस आएं। Eye Safe Kids स्वयं बैटरी पर प्रकाश है।",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'बैटरी' या 'ऐप बैटरी उपयोग' पर टैप करें, फिर पृष्ठभूमि उपयोग की अनुमति दें या 'अनलिमिटेड' चुनें",
+"batteryVisited": "बैटरी"
 }

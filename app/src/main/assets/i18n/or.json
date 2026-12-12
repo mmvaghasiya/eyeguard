@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 ଅତି ନିକଟତର — ସ୍କ୍ରିନ ଅନ୍ଧାର ହୋଇଯିବ",
 "🙂 Face or PIN": "🙂 ଚେହେରା କିମ୍ବା ପିନ",
 "🙂 Parent's face or PIN": "🙂 ପିତାମାତାଙ୍କ ଚେହେରା କିମ୍ବା ପିନ",
-"🟢 Safe distance": "🟢 ନିରାପଦ ଦୂରତା"
+"🟢 Safe distance": "🟢 ନିରାପଦ ଦୂରତା",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "କଣ୍ଟ୍ରୋଲ ଟ୍ୟାପ୍ କରନ୍ତୁ, ଆଉ ଯଦି ଫୋନ୍ ବନ୍ଦ ହୋଇଯାଏ ତା'ହେଲେ Eye Safe Kids ଆପଣଙ୍କୁ ପରେ ମନେ ପକାଇବ।",
+"Recommended · otherwise the phone's battery saver can stop protection": "ସୁପାରିଶ · ଅନ୍ୟଥା ଫୋନର ବ୍ୟାଟେରୀ ସେଭର୍ ସୁରକ୍ଷା ବନ୍ଦ କରିପାରେ",
+"Recommended — keeps protection running all day.": "ସୁପାରିଶ — ଦିନସାରା ସୁରକ୍ଷା ଚାଲୁ ରଖେ ।",
+"Skip for now": "ବର୍ତ୍ତମାନ ପାଇଁ ସେଠାରୁ ଚାଲିଯାଅ ।",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "କିଛି ଫୋନ୍ ବ୍ୟାଟେରୀ ସଞ୍ଚୟ କରିବା ପାଇଁ ଆପ୍ଲିକେସନ୍ ବନ୍ଦ କରେ _ ବଟନ୍ ଟ୍ୟାପ୍ କରନ୍ତୁ, ଯଦି ଏକ ତାଲିକା ଦେଖାଯାଏ, ତେବେ Eye Safe Kids ଖୋଲନ୍ତୁ, ତା'ପରେ 'ଫାଉଣ୍ଡଗ୍ରାଉଣ୍ଡ ବ୍ୟବହାରକୁ ଅନୁମତି ଦିଅନ୍ତୁ' ବା 'ଅନଲିମିଟେଡ୍' / 'ଅପ୍ଟିମାଇଜ୍ କରନ୍ତୁ ନାହିଁ' ଚୟନ କରନ୍ତୁ _ ତା'ପରେ ଏଠାକୁ ଫେରି ଆସନ୍ତୁ _ Eye Safe Kids ନିଜେ ବ୍ୟାଟେରୀ ଉପରେ ଆଲୋକ ଅଛି _",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'ବ୍ୟାଟେରୀ' କିମ୍ବା 'ଆପ୍ ବ୍ୟାଟେରୀ ବ୍ୟବହାର' ଉପରେ ଟ୍ୟାପ୍ କରନ୍ତୁ, ତା'ପରେ ପୃଷ୍ଠଭୂମି ବ୍ୟବହାରକୁ ଅନୁମତି ଦିଅନ୍ତୁ କିମ୍ବା 'ଅନଲିମିଟେଡ୍' ଚୟନ କରନ୍ତୁ",
+"batteryVisited": "ବ୍ୟାଟେରୀ"
 }

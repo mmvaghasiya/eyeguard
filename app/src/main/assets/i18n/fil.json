@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Masyadong malapit — ang screen ay magiging madilim",
 "🙂 Face or PIN": "🙂 Ang mukha o PIN",
 "🙂 Parent's face or PIN": "🙂 Ang mukha o PIN ng magulang",
-"🟢 Safe distance": "🟢 ligtas na distansya"
+"🟢 Safe distance": "🟢 ligtas na distansya",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "I-tap mo ang Continue. Magpapaalala sa iyo ang Eye Safe Kids sa susunod kung hindi pa rin ito tumigil.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Inirerekomenda · kung hindi, ang baterya sa telepono ay maaaring tumigil sa proteksyon",
+"Recommended — keeps protection running all day.": "Inirerekomenda — pinapanatili ang proteksyon na tumatakbo sa buong araw.",
+"Skip for now": "Iwasan mo na lang para sa ngayon.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Ang ilang mga telepono ay nagsara ng mga app upang i-save ang baterya. I-tap ang pindutan, buksan ang Eye Safe Kids kung lumitaw ang isang listahan, pagkatapos ay pindutin ang 'Pinapayagan ang paggamit ng background' o piliin ang 'Unrestricted' / 'Don't optimize'. Pagkatapos bumalik dito.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "I-tap ang 'Battery' o 'App battery usage', pagkatapos ay pahintulutan ang paggamit ng background o piliin ang 'Unrestricted'",
+"batteryVisited": "bateryaBisita"
 }

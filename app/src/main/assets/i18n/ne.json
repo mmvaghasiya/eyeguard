@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 धेरै नजिक — स्क्रिन अँध्यारो हुनेछ",
 "🙂 Face or PIN": "🙂 अनुहार वा पिन",
 "🙂 Parent's face or PIN": "🙂 अभिभावकको अनुहार वा पिन",
-"🟢 Safe distance": "🟢 सुरक्षित दूरी"
+"🟢 Safe distance": "🟢 सुरक्षित दूरी",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "आँखा सुरक्षित बच्चाहरूले तपाईंलाई पछि सम्झाउनेछन् यदि फोन अझै पनि यसलाई रोक्छ भने।",
+"Recommended · otherwise the phone's battery saver can stop protection": "सिफारिस गरिएको · अन्यथा फोनको ब्याट्री बचतकर्ताले सुरक्षा रोक्न सक्छ",
+"Recommended — keeps protection running all day.": "सिफारिस गरिएको — सुरक्षा दिनभर चल्दछ।",
+"Skip for now": "अहिलेको लागि छोडिदेऊ",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "केही फोनले ब्याट्री बचत गर्न अनुप्रयोगहरू बन्द गर्दछ। बटनमा ट्याप गर्नुहोस्, यदि सूची देखा पर्दछ भने आँखा सुरक्षित बच्चाहरू खोल्नुहोस्, त्यसपछि 'पृष्ठभूमि प्रयोग अनुमति दिनुहोस्' वा 'असीमित' / 'अनुकूलन नगर्नुहोस्' चयन गर्नुहोस्। त्यसपछि यहाँ फर्कनुहोस्। आँखा सुरक्षित बच्चाहरू आफैंमा ब्याट्रीमा हल्का छ।",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'ब्याट्री' वा 'एप ब्याट्री प्रयोग' मा ट्याप गर्नुहोस्, त्यसपछि पृष्ठभूमि प्रयोग अनुमति दिनुहोस् वा 'असीमित' चयन गर्नुहोस्",
+"batteryVisited": "ब्याट्री"
 }

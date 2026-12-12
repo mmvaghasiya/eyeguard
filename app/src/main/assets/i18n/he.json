@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 קרוב מדי. — המסך יהיה אפל.",
 "🙂 Face or PIN": "🙂 פנים או PIN",
 "🙂 Parent's face or PIN": "🙂 הפנים של הורה או PIN",
-"🟢 Safe distance": "🟢 מרחק בטוח"
+"🟢 Safe distance": "🟢 מרחק בטוח",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "תלחץ על המשך, ילדי עין בטוחים יזכירו לך מאוחר יותר אם הטלפון עדיין מפסיק.",
+"Recommended · otherwise the phone's battery saver can stop protection": "מומלץ · אחרת, ספיד הסוללה של הטלפון יכול לעצור את ההגנה.",
+"Recommended — keeps protection running all day.": "מומלץ — שמירה על הגנה פועלת כל היום.",
+"Skip for now": "זוז לעת עתה.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "כמה טלפונים סוגרים אפליקציות כדי לחסוך סוללה. ללחוץ על הכפתור, לפתוח Eye Safe Kids אם רשימה מופיעה, ואז להפעיל 'אפשר שימוש בעקבות' או לבחור 'לא מוגבל' / 'אל אופטימיז'. ואז לחזור לכאן. Eye Safe Kids עצמו קל על סוללה.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "לחץ על 'משמשתמשת סוללה' או 'משמשתמשת סוללה של האפליקציה', ולאחר מכן תאפשר שימוש בעקבות או בחר 'לא מוגבל'",
+"batteryVisited": "סוללהבקר"
 }

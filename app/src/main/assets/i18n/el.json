@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Πολύ κοντά . — Η οθόνη θα σκοτεινόταν.",
 "🙂 Face or PIN": "🙂 Πρόσωπο ή PIN",
 "🙂 Parent's face or PIN": "🙂 Το πρόσωπο ή το PIN των γονέων",
-"🟢 Safe distance": "🟢 Ασφαλής απόσταση"
+"🟢 Safe distance": "🟢 Ασφαλής απόσταση",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Το Eye Safe Kids θα σας υπενθυμίσει αργότερα αν το τηλέφωνο ακόμα σταματήσει.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Συνιστάται · Διαφορετικά, ο εξοικονόμος μπαταρίας του τηλεφώνου μπορεί να σταματήσει την προστασία",
+"Recommended — keeps protection running all day.": "Συνιστάται — Κρατάει την προστασία σε λειτουργία όλη μέρα.",
+"Skip for now": "Πέρασε για τώρα.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Μερικά τηλέφωνα κλείνουν τις εφαρμογές για να εξοικονομήσουν μπαταρία. Τεμπήστε το κουμπί, ανοίξτε Eye Safe Kids αν εμφανιστεί μια λίστα, στη συνέχεια ενεργοποιήστε το \"Αποχωρήστε τη χρήση του υπόβαθρου\" ή επιλέξτε το \"Απαγορευμένο\" / \"Μην βελτιστοποιήσετε\".",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Επικεντρώστε το \"Battery\" ή το \"App Battery Use\", στη συνέχεια επιτρέψτε τη χρήση του υπόβαθρου ή επιλέξτε το \"Unrestricted\"",
+"batteryVisited": "μπαταρία Επισκέφθηκε"
 }

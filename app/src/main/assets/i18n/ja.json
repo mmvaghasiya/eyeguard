@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 近づいてきた — 画面が暗くなる",
 "🙂 Face or PIN": "🙂 顔や PIN",
 "🙂 Parent's face or PIN": "🙂 親の顔や PIN",
-"🟢 Safe distance": "🟢 安全距離"
+"🟢 Safe distance": "🟢 安全距離",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "フォンを止めたら 後で思い出させる",
+"Recommended · otherwise the phone's battery saver can stop protection": "推奨する · もしそうでなければ,電話のバッテリーセーバーは保護を停止することができます.",
+"Recommended — keeps protection running all day.": "推奨する — 保護は一日中動いています",
+"Skip for now": "今では 逃げる",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "バッテリーを節約するためにアプリを閉じます.ボタンをタップして,リストが表示される場合,Eye Safe Kids を開き,その後\"背景使用を許可する\"をオンにします.または\"無制限\" /\"最適化しないでください\"を選択します.それからここに戻ってきます.Eye Safe Kids は電池を軽くします.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "\"バッテリー\"または\"アプリのバッテリー使用\"をタップすると,バックグラウンド使用を許可するか\"制限なし\"を選択します",
+"batteryVisited": "バッテリー 訪問"
 }

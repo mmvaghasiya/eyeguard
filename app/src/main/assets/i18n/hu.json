@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Túl közel. — A képernyő sötétedne.",
 "🙂 Face or PIN": "🙂 Az arc vagy PIN-száma",
 "🙂 Parent's face or PIN": "🙂 A szülő arca vagy PIN-száma",
-"🟢 Safe distance": "🟢 Biztonságos távolság"
+"🟢 Safe distance": "🟢 Biztonságos távolság",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "A szembiztonságos gyerekek később emlékeztetnek, ha a telefon még mindig leáll.",
+"Recommended · otherwise the phone's battery saver can stop protection": "A javasolt · Különben a telefon akkumulátorja megállítja a védelmet.",
+"Recommended — keeps protection running all day.": "A javasolt — A védelem egész nap fut.",
+"Skip for now": "Egyelőre hagyja el.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Néhány telefon zárja be az alkalmazásokat az akkumulátort megtakarításához. Nyomja meg a gombot, nyissa meg a Eye Safe Kids-t, ha megjelenik a lista, majd kapcsolja be a \"Tovább felhasználást engedélyez\" vagy válassza ki a \"Nem korlátozott\" / \"Ne optimalizálja\".",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Nyomja meg a 'Akkusz' vagy a 'App akkumulátor használata', majd engedje meg a háttér használatát, vagy válassza ki a 'Tiltártalan'",
+"batteryVisited": "akkumulátor látogatás"
 }

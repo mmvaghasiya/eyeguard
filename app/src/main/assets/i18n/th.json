@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 ใกล้เกินไป — หน้าจอจะมืด",
 "🙂 Face or PIN": "🙂 หน้าหรือ PIN",
 "🙂 Parent's face or PIN": "🙂 ใบหน้าหรือ PIN ของผู้ปกครอง",
-"🟢 Safe distance": "🟢 ระยะทางปลอดภัย"
+"🟢 Safe distance": "🟢 ระยะทางปลอดภัย",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "ตาปลอดภัยเด็กจะเตือนคุณในตอนหลัง ถ้าโทรศัพท์ยังหยุดมัน",
+"Recommended · otherwise the phone's battery saver can stop protection": "แนะนํา · ไม่งั้น เครื่องประหยัดแบตเตอรี่โทรศัพท์สามารถหยุดการป้องกัน",
+"Recommended — keeps protection running all day.": "แนะนํา — ทําให้ความคุ้มครองทํางานตลอดวัน",
+"Skip for now": "หนีไปเลย",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "โทรศัพท์บางทีปิดแอพเพื่อประหยัดแบตเตอรี่. กดปุ่ม, เปิด Eye Safe Kids หากรายการปรากฏ, จากนั้นเปิด 'อนุญาตการใช้งานในพื้นฐาน' หรือเลือก 'ไม่จํากัด' / 'ไม่อพติเมชั่น'. จากนั้นกลับมาที่นี่. Eye Safe Kids ตัวเองมีไฟฟ้าบนแบตเตอรี่.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "กด 'แบตเตอรี่' หรือ 'การใช้งานแบตเตอรี่แอพ', จากนั้นอนุญาตการใช้งานในพื้นฐาน หรือเลือก 'ไม่จํากัด'",
+"batteryVisited": "แบตเตอรี่"
 }

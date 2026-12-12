@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Karibu sana — skrini ingekuwa giza",
 "🙂 Face or PIN": "🙂 Uso au PIN",
 "🙂 Parent's face or PIN": "🙂 Uso au PIN ya mzazi",
-"🟢 Safe distance": "🟢 Umbali salama"
+"🟢 Safe distance": "🟢 Umbali salama",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Umefanyaje? Bonyeza Endelea. Watoto Wenye Usalama wa Jicho watakukumbusha baadaye ikiwa simu bado inasimama.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Ilivyopendekezwa · vinginevyo betri ya simu ya kuokoa inaweza kuacha ulinzi",
+"Recommended — keeps protection running all day.": "Ilivyopendekezwa — anaendelea ulinzi kukimbia siku nzima.",
+"Skip for now": "Punguza kwa sasa",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Baadhi ya simu kufunga programu kuokoa betri. Bonyeza kifungo, kufungua Eye Safe Kids kama orodha inaonekana, kisha kuwasha 'Ruhusu matumizi ya background' au kuchagua 'Unrestricted' / 'Don't optimise'. Kisha kurudi hapa.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Bonyeza 'Battery' au 'App matumizi ya betri', kisha kuruhusu matumizi ya background au kuchagua 'Unrestricted'",
+"batteryVisited": "betriAlitembelewa"
 }

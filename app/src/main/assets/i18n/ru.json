@@ -668,5 +668,12 @@
 "checkEvery2": "ПроверьтеВсе2",
 "net.one97.paytm": "net.one97.Пайтм .",
 "protectInCalls": "защититьВызовы",
-"trialStart2": "ИсследованиеСторгать2"
+"trialStart2": "ИсследованиеСторгать2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Нажмите на \"Продолжайте\", и Eye Safe Kids позже напомнит вам, если телефон все еще не работает.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Рекомендуется · В противном случае защитник батареи телефона может остановить защиту.",
+"Recommended — keeps protection running all day.": "Рекомендуется — Защита работает весь день.",
+"Skip for now": "Наконец-то уходи .",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Некоторые телефоны закрывают приложения, чтобы сэкономить батарею. Нажмите на кнопку, открывайте Eye Safe Kids, если появится список, затем включите \"Отпустить использование фона\" или выберите \"Неограниченное\" / \"Не оптимизируйте\".",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Нажмите на \"Батерия\" или \"Использование аккумулятора в приложении\", затем разрешите использование фонового или выберите \"Неограниченный\"",
+"batteryVisited": "аккумуляторПосмотрел"
 }

@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Quá gần — màn hình sẽ tối",
 "🙂 Face or PIN": "🙂 Mặt hoặc mã PIN",
 "🙂 Parent's face or PIN": "🙂 Mặt hoặc mã PIN của cha mẹ",
-"🟢 Safe distance": "🟢 Khoảng cách an toàn"
+"🟢 Safe distance": "🟢 Khoảng cách an toàn",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Nhấp vào Continue. Eye Safe Kids sẽ nhắc nhở bạn sau đó nếu điện thoại vẫn dừng lại.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Ước · Nếu không, bộ tiết kiệm pin của điện thoại có thể ngăn chặn bảo vệ",
+"Recommended — keeps protection running all day.": "Ước — Giữ bảo vệ chạy cả ngày.",
+"Skip for now": "Cho đến bây giờ thì bỏ đi.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Một số điện thoại đóng các ứng dụng để tiết kiệm pin. Nhấn nút, mở Eye Safe Kids nếu một danh sách xuất hiện, sau đó bật 'Cho phép sử dụng nền' hoặc chọn 'Không giới hạn' / 'Đừng tối ưu hóa'. Sau đó quay lại đây.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Nhấp vào 'Battery' hoặc 'App battery usage', sau đó cho phép sử dụng nền hoặc chọn 'Unlimited'",
+"batteryVisited": "pinVisit"
 }

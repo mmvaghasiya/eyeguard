@@ -668,5 +668,12 @@
 "checkEvery2": "verifiqueTodos los 2",
 "net.one97.paytm": "net.one97- ¿Qué es eso ?",
 "protectInCalls": "ProtectInCalls",
-"trialStart2": "El juicioStart2"
+"trialStart2": "El juicioStart2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Los niños de Eye Safe te lo recordarán más tarde si el teléfono aún lo detiene.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Recomendado · de lo contrario, el ahorro de baterías del teléfono puede detener la protección",
+"Recommended — keeps protection running all day.": "Recomendado — mantiene la protección funcionando todo el día.",
+"Skip for now": "Salta por ahora.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Algunos teléfonos cierran las aplicaciones para ahorrar batería. Toca el botón, abre Eye Safe Kids si aparece una lista, luego activa 'Permitir el uso de fondo' o seleccione 'No optimizar'.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Toque 'Batería' o 'Uso de batería de la aplicación', luego permita el uso de fondo o seleccione 'No restringido'",
+"batteryVisited": "BateríaVisitado"
 }

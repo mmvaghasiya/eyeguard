@@ -668,5 +668,12 @@
 "checkEvery2": "kontrolEvery2",
 "net.one97.paytm": "net.one97.paytm .",
 "protectInCalls": "ProtectInCalls",
-"trialStart2": "Deneme Başlangıç2"
+"trialStart2": "Deneme Başlangıç2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Göz Güvenli Çocuklar telefon hala durdurursa size daha sonra hatırlatacak.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Önerilen · Aksi takdirde telefonun batarya tasarrufu korumayı durdurur.",
+"Recommended — keeps protection running all day.": "Önerilen — Bütün gün koruma çalıştırıyor.",
+"Skip for now": "Şimdilik atla .",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Bazı telefonlar batarya tasarrufu için uygulamaları kapatır. Düğmesine dokun, bir liste görünce Eye Safe Kids'i açın, sonra 'Arka plan kullanımına izin verin' ya da 'Sınırsız' / 'Optimize etmeyin' seçimini etkinleştirin.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'Battery' veya 'App Battery usage' üzerine tıklayın, sonra arka plan kullanımını etkinleştirin veya 'Unrestricted' seçin",
+"batteryVisited": "Batarya Ziyaret edildi"
 }

@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Prea aproape . — ecranul s-ar întuneca",
 "🙂 Face or PIN": "🙂 Față sau PIN",
 "🙂 Parent's face or PIN": "🙂 Fața sau PIN-ul părinților",
-"🟢 Safe distance": "🟢 Distanta sigură"
+"🟢 Safe distance": "🟢 Distanta sigură",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Copiii cu ochi sigure vă vor reaminti mai târziu dacă telefonul încă nu funcţionează.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Recomandate · În caz contrar, protecţia telefonului poate fi oprită de sistemul de conservare a bateriei.",
+"Recommended — keeps protection running all day.": "Recomandate — Păstrează protecţia în funcţiune toată ziua.",
+"Skip for now": "Plecati pentru moment.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Unele telefoane închid aplicațiile pentru a economisi bateria. Atingeți butonul, deschideți Eye Safe Kids dacă apare o listă, apoi deschideți \"Permiteți utilizarea în fundal\" sau alegeți \"Nelimitat\" / \"Nu optimizați\". Apoi întoarceți-vă aici.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Atingeți \"Batterie\" sau \"utilizarea bateriei aplicației\", apoi permiteți utilizarea în fundal sau alegeți \"Nelimitat\"",
+"batteryVisited": "baterieVisit"
 }

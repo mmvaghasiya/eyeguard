@@ -668,5 +668,12 @@
 "checkEvery2": "checkEvery2",
 "net.one97.paytm": "net.one97. পেইটম",
 "protectInCalls": "protectInCalls",
-"trialStart2": "ট্রায়ালStart2"
+"trialStart2": "ট্রায়ালStart2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "চোখের সুরক্ষিত বাচ্চাদের পরে স্মরণ করিয়ে দেবে যদি ফোনটি এখনও বন্ধ থাকে।",
+"Recommended · otherwise the phone's battery saver can stop protection": "প্রস্তাবিত · অন্যথায় ফোনের ব্যাটারি সঞ্চয়কারী সুরক্ষা বন্ধ করতে পারে",
+"Recommended — keeps protection running all day.": "প্রস্তাবিত — সুরক্ষা সারাদিন চলতে থাকে।",
+"Skip for now": "এখনই এড়িয়ে চলুন।",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "কিছু ফোন ব্যাটারি সঞ্চয় করার জন্য অ্যাপ্লিকেশন বন্ধ করে দেয়। বোতামটি আলতো চাপুন, একটি তালিকা প্রদর্শিত হলে আই সেফ কিডস খুলুন, তারপরে 'ব্যাকগ্রাউন্ড ব্যবহারের অনুমতি দিন' বা 'অনলিমিটেড' / 'অপ্টিমাইজ করবেন না' নির্বাচন করুন। তারপর এখানে ফিরে আসুন। আই সেফ কিডস নিজেই ব্যাটারি লাইট।",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'ব্যাটারি' বা 'অ্যাপ্লিকেশন ব্যাটারি ব্যবহার' ট্যাপ করুন, তারপরে ব্যাকগ্রাউন্ড ব্যবহারের অনুমতি দিন অথবা 'অসীম' নির্বাচন করুন",
+"batteryVisited": "ব্যাটারিভিজিট"
 }

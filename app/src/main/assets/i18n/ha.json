@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Ka yi kusa da shi — allon zai yi duhu",
 "🙂 Face or PIN": "🙂 Fuskar ko PIN",
 "🙂 Parent's face or PIN": "🙂 Fuskar iyayen ko lambar PIN",
-"🟢 Safe distance": "🟢 Tsayawa mai aminci"
+"🟢 Safe distance": "🟢 Tsayawa mai aminci",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Idan har yanzu wayar ta daina aiki, sai 'yan jarida su tunatar da kai daga baya.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Ana bada shawara · in ba haka ba mai ajiye batir na wayar zai iya dakatar da kariya",
+"Recommended — keeps protection running all day.": "Ana bada shawara — Yana kiyaye kariya ta gudana duk rana.",
+"Skip for now": "Ka yi watsi da shi a yanzu",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Wasu wayoyin suna rufe aikace-aikace don adana baturi. Latsa maɓallin, buɗe Eye Safe Kids idan jerin sun bayyana, sannan kunna 'Ba da izinin amfani da bango' ko zaɓi 'Unrestricted' / 'Kada ku inganta'. Sa'an nan ku dawo nan. Eye Safe Kids kanta tana da haske akan baturi.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Latsa 'Battery' ko 'Aikace-aikacen amfani da baturi', sa'an nan kuma ba da damar amfani da bango ko zabi 'Unrestricted'",
+"batteryVisited": "BaturiA ziyarce shi"
 }

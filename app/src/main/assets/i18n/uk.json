@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Дуже близько. — екран буде темним.",
 "🙂 Face or PIN": "🙂 Лика або PIN",
 "🙂 Parent's face or PIN": "🙂 Лика або PIN батька",
-"🟢 Safe distance": "🟢 Безпечна відстань"
+"🟢 Safe distance": "🟢 Безпечна відстань",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "З'їхали? Націсніть \"Продовжуйте\". Очі безпечні діти нагадують вам пізніше, якщо телефон все ще зупинить його.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Рекомендується · в іншому випадку батарея телефона може зупинити захист",
+"Recommended — keeps protection running all day.": "Рекомендується — Захист працює весь день.",
+"Skip for now": "Напевно перейдіть.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Деякі телефони закривають додатки для збереження батареї. Натисніть кнопку, відкрийте Eye Safe Kids, якщо з'явиться список, потім включніть \"Погодають використання фонду\" або виберіть \"Неограничений\" / \"Не оптимізуйте\".",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Націсніть на \"Батерія\" або \"Корис батареї додатку\", потім дозвольте використання фон або виберіть \"Неограничений\"",
+"batteryVisited": "батареяПовернуто"
 }

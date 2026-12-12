@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 خیلی نزدیک — صفحه تاریک می شد",
 "🙂 Face or PIN": "🙂 صورت یا PIN",
 "🙂 Parent's face or PIN": "🙂 صورت یا شماره PIN پدر و مادر",
-"🟢 Safe distance": "🟢 فاصله امن"
+"🟢 Safe distance": "🟢 فاصله امن",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": ". تمومش کردي؟ پرش ادامه کنيد. بچه هاي امن چشم بعداً به شما ياد ميدهن اگه هنوز تلفن رو متوقف کنه",
+"Recommended · otherwise the phone's battery saver can stop protection": "توصیه می شود · در غیر این صورت باتری نگهدارنده تلفن می تواند محافظت را متوقف کند",
+"Recommended — keeps protection running all day.": "توصیه می شود — تمام روز محافظت رو نگه داره",
+"Skip for now": "الان از اينجا فرار کن",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "برخی از تلفن ها برنامه ها را برای ذخیره باتری می بندند. دکمه را بزنید، اگر لیست ظاهر شود Eye Safe Kids را باز کنید، سپس 'تسمح به استفاده از پس زمینه' را روشن کنید یا 'غیر محدود' / 'نمی بهینه سازی کنید' را انتخاب کنید. سپس به اینجا برگردید. خود Eye Safe Kids روشن است.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "بر روی \"باتری\" یا \"استفاده باتری اپلیکیشن\" کلیک کنید، سپس اجازه استفاده از پس زمینه را بدهید یا \"غیر محدود\" را انتخاب کنید.",
+"batteryVisited": "باتری بازدید"
 }

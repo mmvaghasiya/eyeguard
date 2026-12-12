@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 অতি ওচৰৰ — স্ক্ৰীণটো অন্ধকাৰ হৈ যাব",
 "🙂 Face or PIN": "🙂 মুখ বা পিন",
 "🙂 Parent's face or PIN": "🙂 পিতৃ-মাতৃৰ মুখ বা পিন",
-"🟢 Safe distance": "🟢 সুৰক্ষিত দূৰত্ব"
+"🟢 Safe distance": "🟢 সুৰক্ষিত দূৰত্ব",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "কাইলৈ চকু সুৰক্ষিত শিশুসকলে আপোনাক স্মৰণ কৰাব যদি ফোনটো এতিয়াও বন্ধ হৈ থাকে।",
+"Recommended · otherwise the phone's battery saver can stop protection": "সুপারিশ কৰা হৈছে · অন্যথা ফোনৰ বেটাৰী ছেভাৰে সুৰক্ষা বন্ধ কৰিব পাৰে",
+"Recommended — keeps protection running all day.": "সুপারিশ কৰা হৈছে — গোটেই দিনটো সুৰক্ষা চলাই থাকে।",
+"Skip for now": "এই মুহূৰ্তত ছিপ কৰক",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "কিছুমান ফোনত বেটাৰী সঞ্চয় কৰিবলৈ এপসমূহ বন্ধ কৰা হয়। বুটামটো টিপক, তালিকাৰ পিছত Eye Safe Kids খুলক, তাৰ পিছত 'ব্যাকগ্রাউণ্ড ব্যৱহাৰৰ অনুমতি প্ৰদান কৰক' বা 'অনলিমিটেড' বা 'অপ্টিমাইজ নকৰিব' চয়ন কৰক। তাৰ পিছত ইয়াত ঘূৰি আহক। Eye Safe Kids নিজেই বেটাৰী লাইট।",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'বেটাৰী' বা 'অ্যাপ বেটাৰী ব্যৱহাৰ'ত ক্লিক কৰক, তাৰ পিছত ব্যাকগ্রাউণ্ড ব্যৱহাৰৰ অনুমতি প্ৰদান কৰক বা 'অনলিমিটেড' চয়ন কৰক",
+"batteryVisited": "বেটাৰী পৰিদৰ্শন"
 }

@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 သိပ်နီးလွန်းတယ်။ — ဖန်သားပြင်က မှောင်မိုက်သွားလိမ့်မယ်။",
 "🙂 Face or PIN": "🙂 မျက်နှာ (သို့) PIN",
 "🙂 Parent's face or PIN": "🙂 မိဘရဲ့ မျက်နှာ (သို့) PIN",
-"🟢 Safe distance": "🟢 ဘေးကင်းတဲ့ အကွာအဝေး"
+"🟢 Safe distance": "🟢 ဘေးကင်းတဲ့ အကွာအဝေး",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "ဆက်လုပ်ပါ နှိပ်ပါ။ Eye Safe Kids က ဖုန်းက ဆက်ရပ်နေရင် နောက်ပိုင်းမှာ သတိပေးမှာပါ။",
+"Recommended · otherwise the phone's battery saver can stop protection": "အကြံပြုချက် · မဟုတ်ရင် ဖုန်းရဲ့ ဘက်ထရီ စောင့်ရှောက်ရေးက ကာကွယ်မှုကို ရပ်တန့်နိုင်တယ်",
+"Recommended — keeps protection running all day.": "အကြံပြုချက် — တစ်နေ့လုံး ကာကွယ်ရေးကို လည်ပတ်စေတယ်။",
+"Skip for now": "အခုဆို ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခဏလောက် ခ",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "အချို့ဖုန်းများတွင် ဘက်ထရီကို ချွေတာရန် app များကို ပိတ်ထားသည်။ ခလုတ်ကိုနှိပ်ပြီး စာရင်းပေါ်လာပါက Eye Safe Kids ကိုဖွင့်ပြီး 'နောက်ခံသုံးစွဲမှုကို ခွင့်ပြုပါ' ကို ဖွင့်ပေးပါ (သို့) 'Unrestricted' / 'Don't optimize' ကိုရွေးပါ။ နောက်ပြီး ပြန်လာပါ။ Eye Safe Kids ကိုယ်တိုင်က ဘက်ထရီကို လင်းသည်။",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'Battery' (သို့) 'App Battery Use' ကိုနှိပ်ပြီးနောက်နောက်ခံသုံးစွဲမှုကိုခွင့်ပြုပါ (သို့) 'Unrestricted' ကိုရွေးပါ။",
+"batteryVisited": "ဘက်ထရီ"
 }

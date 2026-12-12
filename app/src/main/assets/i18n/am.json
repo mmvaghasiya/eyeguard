@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 በጣም ቅርብ — ማያ ገጹ ጨለማ ይሆናል",
 "🙂 Face or PIN": "🙂 ፊት ወይም PIN",
 "🙂 Parent's face or PIN": "🙂 የወላጅ ፊት ወይም PIN",
-"🟢 Safe distance": "🟢 ደህንነቱ የተጠበቀ ርቀት"
+"🟢 Safe distance": "🟢 ደህንነቱ የተጠበቀ ርቀት",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "ቀጣይ የሚለውን ጠቅ አድርግ የዓይን ደህንነቱ የተጠበቀ ልጆች ስልኩ አሁንም ቢያቆም በኋላ ላይ ያስታውሱሃል።",
+"Recommended · otherwise the phone's battery saver can stop protection": "የሚመከር · አለበለዚያ የስልኩ ባትሪ ቆጣቢ ጥበቃን ሊያቆም ይችላል",
+"Recommended — keeps protection running all day.": "የሚመከር — መከላከያውን ቀኑን ሙሉ ይቀጥላል።",
+"Skip for now": "ለጊዜው ማለፍ",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "አንዳንድ ስልኮች ባትሪ ለመቆጠብ መተግበሪያዎች ይዘጋሉ. አዝራሩን መታ, አንድ ዝርዝር የሚታይ ከሆነ አይን ደህንነቱ የተጠበቀ ልጆች ይክፈቱ, ከዚያም 'የጀርባ አጠቃቀም ይፍቀዱ' ወይም 'ያልተገደበ' / 'አይመቻቹ' ይምረጡ. ከዚያም እዚህ ተመልሰው ይመጣሉ. አይን ደህንነቱ የተጠበቀ ልጆች በራሱ ባትሪ ላይ ብርሃን ነው.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'ባትሪ' ወይም 'የአፕ ባትሪ አጠቃቀም' ላይ መታ አድርግ፣ ከዚያም የጀርባ አጠቃቀምን ይፍቀዱ ወይም 'ያልተገደበ' ይምረጡ",
+"batteryVisited": "ባትሪየተጎበኘ"
 }

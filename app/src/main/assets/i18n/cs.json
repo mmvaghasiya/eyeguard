@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Příliš blízko. — obrazovka by se ztlumila",
 "🙂 Face or PIN": "🙂 Účel nebo PIN číslo",
 "🙂 Parent's face or PIN": "🙂 Tvář nebo PIN rodiče",
-"🟢 Safe distance": "🟢 Bezpečná vzdálenost"
+"🟢 Safe distance": "🟢 Bezpečná vzdálenost",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Oče bezpečné děti ti to později připomene, jestli to telefon pořád vypne.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Doporučené · V opačném případě ochranná zařízení může zastavit ochranu.",
+"Recommended — keeps protection running all day.": "Doporučené — udržuje ochranu v provozu po celý den.",
+"Skip for now": "Teď už to přestaň.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Některé telefony zavřou aplikace, aby ušetřily baterii. Klepněte na tlačítko, otevřete Eye Safe Kids, pokud se objeví seznam, pak zapněte 'Pouštějte používání pozadí' nebo zvolte 'Neobmedzené' / 'Neoptimizujte'. Pak se vrátíte sem.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Klikněte na položku \"Baterie\" nebo \"Použití baterie aplikace\", poté umožněte používání pozadí nebo zvolte položku \"Neomezené\"",
+"batteryVisited": "baterieViděno"
 }

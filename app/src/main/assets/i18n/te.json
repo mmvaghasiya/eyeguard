@@ -668,5 +668,12 @@
 "checkEvery2": "తనిఖీEvery2",
 "net.one97.paytm": "net.one97. పేటీఎం",
 "protectInCalls": "రక్షించు ఇన్కాల్స్",
-"trialStart2": "విచారణStart2"
+"trialStart2": "విచారణStart2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "చేశావా? కొనసాగించు నొక్కండి. ఐ సేఫ్ కిడ్స్ ఫోన్ ఇప్పటికీ ఆపివేస్తే తరువాత మీకు గుర్తు చేస్తుంది.",
+"Recommended · otherwise the phone's battery saver can stop protection": "సిఫార్సు · లేకపోతే ఫోన్ యొక్క బ్యాటరీ సేవర్ రక్షణను ఆపగలదు",
+"Recommended — keeps protection running all day.": "సిఫార్సు — రోజంతా రక్షణ నడుస్తుంది.",
+"Skip for now": "ప్రస్తుతానికి స్కిప్",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "కొన్ని ఫోన్లు బ్యాటరీని సేవ్ చేయడానికి అనువర్తనాలను మూసివేస్తాయి. బటన్ను నొక్కండి, జాబితా కనిపించినట్లయితే Eye Safe Kids ను తెరవండి, ఆపై 'హైగ్రౌండ్ వాడకాన్ని అనుమతించండి' లేదా 'పరిమితము' / 'ఆప్టిమైజ్ చేయవద్దు' ఎంచుకోండి. అప్పుడు తిరిగి ఇక్కడకు రండి. ఐ సేఫ్ కిడ్స్ కూడా బ్యాటరీపై తేలికగా ఉంటుంది.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "'బ్యాటరీ' లేదా 'ఆప్ బ్యాటరీ వినియోగం' పై నొక్కండి, ఆపై నేపథ్య వినియోగాన్ని అనుమతించండి లేదా 'పరిమితము' ఎంచుకోండి",
+"batteryVisited": "బ్యాటరీని సందర్శించారు"
 }

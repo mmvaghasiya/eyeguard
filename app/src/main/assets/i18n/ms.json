@@ -668,5 +668,12 @@
 "🔴 Too close — screen would go dark": "🔴 Terlalu dekat. — skrin akan menjadi gelap",
 "🙂 Face or PIN": "🙂 Muka atau PIN",
 "🙂 Parent's face or PIN": "🙂 Muka atau PIN ibu bapa",
-"🟢 Safe distance": "🟢 Jarak selamat"
+"🟢 Safe distance": "🟢 Jarak selamat",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Tekan terus, Eye Safe Kids akan ingatkan kamu nanti jika telefon masih berhenti.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Dianjurkan · jika tidak, penjimatan bateri telefon boleh menghentikan perlindungan",
+"Recommended — keeps protection running all day.": "Dianjurkan — menjaga perlindungan berjalan sepanjang hari.",
+"Skip for now": "Tinggalkan untuk sekarang.",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Sesetengah telefon menutup aplikasi untuk menjimatkan bateri. Ketuk butang, buka Eye Safe Kids jika senarai muncul, kemudian menghidupkan 'Mengizinkan penggunaan latar belakang' atau pilih 'Tidak terhad' / 'Jangan mengoptimumkan'. Kemudian kembali ke sini. Eye Safe Kids sendiri ringan pada bateri.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Ketuk 'Battery' atau 'Penggunaan bateri aplikasi', kemudian membenarkan penggunaan latar belakang atau pilih 'Unlimited'",
+"batteryVisited": "bateriDilawat"
 }

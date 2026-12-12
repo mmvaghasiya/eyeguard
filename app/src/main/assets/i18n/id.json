@@ -668,5 +668,12 @@
 "checkEvery2": "periksaEvery2",
 "net.one97.paytm": "net.one97.paytm",
 "protectInCalls": "ProtectInCalls",
-"trialStart2": "percobaanStart2"
+"trialStart2": "percobaanStart2",
+"Done it? Tap Continue. Eye Safe Kids will remind you later if the phone still stops it.": "Tekan Terus, Eye Safe Kids akan mengingatkanmu nanti jika telepon masih berhenti.",
+"Recommended · otherwise the phone's battery saver can stop protection": "Rekomendasi · jika tidak, penjimatan baterai ponsel dapat menghentikan perlindungan",
+"Recommended — keeps protection running all day.": "Rekomendasi — menjaga perlindungan berjalan sepanjang hari.",
+"Skip for now": "Tinggalkan untuk saat ini",
+"Some phones close apps to save battery. Tap the button, open Eye Safe Kids if a list appears, then switch on 'Allow background usage' or choose 'Unrestricted' / 'Don't optimise'. Then come back here. Eye Safe Kids itself is light on battery.": "Beberapa ponsel menutup aplikasi untuk menghemat baterai. Ketuk tombol, buka Eye Safe Kids jika daftar muncul, lalu mengaktifkan 'Mengizinkan penggunaan latar belakang' atau memilih 'Tidak dibatasi' / 'Jangan mengoptimalkan'. Kemudian kembali ke sini. Eye Safe Kids sendiri ringan pada baterai.",
+"Tap 'Battery' or 'App battery usage', then allow background usage or choose 'Unrestricted'": "Ketuk 'Battery' atau 'Penggunaan baterai aplikasi', lalu izinkan penggunaan latar belakang atau pilih 'Unlimited'",
+"batteryVisited": "BateraiDilaporkan"
 }
