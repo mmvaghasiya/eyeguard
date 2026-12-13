@@ -303,6 +303,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         int real = 0;
         for (String p : onScreen) if (!p.contains("launcher") && !p.equals(getPackageName())) real++;
         multiWindow = real > 1;
+        // Home screen in front: no app is open, nothing to protect (in every mode).
+        if (allowed && fg.homeInFront()) return false;
         if (!store.onlyChosenApps) return true;
         if (!allowed) { usageMissing = true; return false; }   // can't tell: stay off
         // Protect whenever a chosen app is anywhere on screen: the eyes are on the same screen even if

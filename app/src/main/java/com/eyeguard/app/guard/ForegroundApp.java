@@ -40,11 +40,19 @@ public final class ForegroundApp {
         }
     }
 
+    private long lastRebuild;
+    private java.util.Set<String> homes = java.util.Collections.emptySet();
+    private long homesAt;
+
     /** Package name of the app in front ("" if not known yet). */
     public String get() {
         if (usm == null) return current;
         long now = System.currentTimeMillis();
-        long from = lastQuery == 0 ? now - 10 * 60 * 1000L : lastQuery - 2000;
+        // Every 20 s the list is rebuilt from the last 30 minutes of events. Some phones hand events over
+        // late; an app's "stopped" event missed by the quick checks would otherwise leave it "on screen".
+        boolean rebuild = lastQuery == 0 || now - lastRebuild > 20_000L;
+        long from = rebuild ? now - 30 * 60 * 1000L : lastQuery - 2000;
+        if (rebuild) { onScreen.clear(); current = ""; currentClass = ""; lastRebuild = now; }
         try {
             UsageEvents ev = usm.queryEvents(from, now);
             UsageEvents.Event e = new UsageEvents.Event();
@@ -81,17 +89,44 @@ public final class ForegroundApp {
         return last;
     }
 
-    /** Every app on screen now: the one in front first (Android 9 and older: just the one in front). */
+    /** All home-screen apps (launchers) on this phone. */
+    private java.util.Set<String> homes() {
+        long now = System.currentTimeMillis();
+        if (now - homesAt > 10 * 60_000L) {
+            java.util.HashSet<String> h = new java.util.HashSet<>();
+            try {
+                for (android.content.pm.ResolveInfo r : c.getPackageManager().queryIntentActivities(
+                        new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0))
+                    h.add(r.activityInfo.packageName);
+            } catch (Exception ignored) {}
+            homes = h;
+            homesAt = now;
+        }
+        return homes;
+    }
+
+    /** The home screen is in front: no app is open (a home screen always fills the whole screen). */
+    public boolean homeInFront() {
+        String cur = get();
+        return !cur.isEmpty() && (homes().contains(cur) || cur.contains("launcher"));
+    }
+
+    /**
+     * Every app on screen now: the one in front first (Android 9 and older: just the one in front).
+     * Empty on the home screen.
+     */
     public java.util.List<String> visible() {
-        get();
         java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        if (homeInFront()) return out;
         if (!current.isEmpty()) out.add(current);
         java.util.ArrayList<String> rest = new java.util.ArrayList<>(onScreen.values());
         java.util.Collections.reverse(rest);
-        for (String p : rest) if (!out.contains(p) && !p.equals(c.getPackageName()) && !p.equals("com.android.systemui")) out.add(p);
+        java.util.Set<String> h = homes();
+        for (String p : rest)
+            if (!out.contains(p) && !p.equals(c.getPackageName()) && !p.equals("com.android.systemui") && !h.contains(p)) out.add(p);
         return out;
     }
 
     /** Screen off: nothing is on screen. */
-    public void reset() { lastQuery = 0; onScreen.clear(); current = ""; }
+    public void reset() { lastQuery = 0; onScreen.clear(); current = ""; currentClass = ""; }
 }
