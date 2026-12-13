@@ -1,8 +1,11 @@
 name: Build APK
 
+# Builds and publishes only when a new version is released (to save GitHub Actions minutes):
+#   git tag release-YYYYMMDD-N && git push origin release-YYYYMMDD-N
+# or "Run workflow" by hand. Ordinary pushes to main do not build.
 on:
   push:
-    branches: [main]
+    tags: ["release-*"]
   workflow_dispatch:
 
 permissions:
