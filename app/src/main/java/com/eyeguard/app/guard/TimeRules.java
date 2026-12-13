@@ -137,11 +137,13 @@ public final class TimeRules {
      * Called about once a second while the screen is on. {@code pkg} is the app in front ("" if unknown).
      * Returns true while a bedtime / time's-up screen is up.
      */
-    boolean tick(String pkg, WhoSource whoSource, boolean parentInFront) {
+    boolean tick(java.util.List<String> onScreen, WhoSource whoSource, boolean parentInFront) {
         long now = System.currentTimeMillis();
         long dt = lastTick == 0 ? 0 : Math.min(5000, Math.max(0, now - lastTick));
         lastTick = now;
-        boolean kids = pkg != null && !pkg.isEmpty() && kidsApp(pkg);
+        // any kids' app on screen counts, also in split screen, a pop-up window or picture-in-picture
+        boolean kids = false;
+        for (String pkg : onScreen) if (kidsApp(pkg)) { kids = true; break; }
         if (!kids || parentInFront) { hide(); return false; }
 
         String who = whoSource.current();

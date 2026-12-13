@@ -285,13 +285,36 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private long lastAutoApps = -AutoApps.CHECK_EVERY_MS + 60_000L;   // first check a minute after start
     private volatile boolean lockUp;
 
+    /** Apps on screen now (split screen, pop-up window, picture-in-picture): the one in front first. */
+    private java.util.List<String> onScreen = java.util.Collections.emptyList();
+    /** The chosen app that is on screen ("" if none), even when it is only half the screen or a small window. */
+    private String watchedPkg = "";
+    /** More than one app on screen: content is smaller, children lean in more. */
+    private boolean multiWindow;
+
     private boolean appOk() {
         usageMissing = false;
         boolean allowed = ForegroundApp.allowed(this);
-        fgPkg = allowed && (store.onlyChosenApps || store.appLockOn || store.timeRulesOn()) ? fg.get() : "";
+        boolean need = allowed && (store.onlyChosenApps || store.appLockOn || store.timeRulesOn());
+        onScreen = need ? fg.visible() : java.util.Collections.<String>emptyList();
+        fgPkg = onScreen.isEmpty() ? "" : onScreen.get(0);
+        watchedPkg = "";
+        for (String p : onScreen) if (store.apps.contains(p)) { watchedPkg = p; break; }
+        int real = 0;
+        for (String p : onScreen) if (!p.contains("launcher") && !p.equals(getPackageName())) real++;
+        multiWindow = real > 1;
         if (!store.onlyChosenApps) return true;
         if (!allowed) { usageMissing = true; return false; }   // can't tell: stay off
-        return !fgPkg.isEmpty() && store.apps.contains(fgPkg);
+        // Protect whenever a chosen app is anywhere on screen: the eyes are on the same screen even if
+        // the parent's map or a chat fills the other half.
+        return !watchedPkg.isEmpty();
+    }
+
+    /** The app App Lock should judge: a locked app anywhere on screen comes first. */
+    private String lockTarget() {
+        if (lock == null || !store.appLockOn) return fgPkg;
+        for (String p : onScreen) if (store.lockedApps.contains(p)) return p;
+        return fgPkg;
     }
 
     private String appName(String pkg) {
@@ -313,10 +336,10 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         boolean base = screenOn && !paused && licensed;
         boolean app = base && appOk();
         // App Lock comes first: a locked app is covered at once, and eye checks pause meanwhile.
-        lockUp = screenOn && !paused && lock != null && lock.onForeground(fgPkg);
+        lockUp = screenOn && !paused && lock != null && lock.onForeground(lockTarget());
         // Bedtime and daily screen time (after App Lock): a "time's up" screen also pauses eye checks.
         boolean timeUp = !lockUp && screenOn && !paused && timeRules != null && licensed
-                && store.timeRulesOn() && timeRules.tick(fgPkg, this::currentUser, parentInFront());
+                && store.timeRulesOn() && timeRules.tick(onScreen, this::currentUser, parentInFront());
         if (!store.timeRulesOn() && timeRules != null) timeRules.hide();
         if (timeUp) {
             if (state != NONE) endBlock(now);
@@ -355,7 +378,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             camera.start();
             com.eyeguard.app.Updater.maybeCheck(this);
             setStatus(!store.anythingProtected() ? "Nobody is switched on: add a child or turn on 'Everyone else'"
-                    : store.onlyChosenApps ? com.eyeguard.app.L.f("Protecting eyes in %s", appName(fgPkg)) : "Protecting eyes");
+                    : store.onlyChosenApps ? com.eyeguard.app.L.f("Protecting eyes in %s", appName(watchedPkg.isEmpty() ? fgPkg : watchedPkg)) : "Protecting eyes");
         } else if (!want && camera.isRunning()) {
             session++;
             camera.stop();
@@ -468,6 +491,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (!faces.isEmpty()) covered = false;   // a face is visible: judge the face instead
         if (!covered) coveredSince = 0; else if (coveredSince == 0) coveredSince = now;
         if (!faces.isEmpty()) lastFaceAt = now;
+        watchCameraChoice(cam, faces.isEmpty(), covered, dark);
         ProximityJudge.Result r = judge.judge(faces, img, cam.focalPx, store, engine, now);
         // The camera may have been stopped (home pressed, screen off) while this picture was being
         // checked: then its result is out of date and must not start or keep a warning.
@@ -602,6 +626,37 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         return due;
     }
 
+    // ------------------------------------------------------------------ foldables: the right front camera
+    private int framesWithoutFace;
+
+    /**
+     * Phones with two front cameras (foldables: cover screen and inner screen): if the camera has not seen
+     * a face for a long time while a chosen app is on screen in normal light, it is probably the camera on
+     * the other screen, so try the next one. Once a camera sees a face it is remembered for that screen.
+     */
+    private void watchCameraChoice(FrontCamera cam, boolean noFace, boolean covered, boolean dark) {
+        if (!noFace) {
+            if (framesWithoutFace > 0 || !cam.confirmed()) cam.faceSeen();
+            framesWithoutFace = 0;
+            return;
+        }
+        if (covered || dark || watchedPkg.isEmpty() && store.onlyChosenApps) return;
+        framesWithoutFace++;
+        int limit = cam.confirmed() ? 1200 : 150;   // unconfirmed: switch soon; confirmed: only after a long time
+        if (framesWithoutFace >= limit && cam.frontCount() > 1) {
+            framesWithoutFace = 0;
+            android.util.Log.i("EyeSafeKids", "No face for a long time: trying the other front camera");
+            main.post(cam::tryNextCamera);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration nc) {
+        super.onConfigurationChanged(nc);
+        // folded / unfolded, or moved to another screen: use the front camera of the screen now in use
+        if (camera != null) main.post(() -> { framesWithoutFace = 0; camera.screenChanged(); });
+    }
+
     // ------------------------------------------------------------------ who is using the phone (for screen time)
     private TimeRules timeRules;
 
@@ -651,6 +706,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         box.setBackgroundColor(0xAA000000);   // dimmed, video still visible behind
         box.addView(text("✋", 56, Color.WHITE));
         box.addView(text(com.eyeguard.app.L.t("Please move the phone back"), 26, Color.WHITE));
+        if (multiWindow) box.addView(text(com.eyeguard.app.L.t("Tip: make the video full screen instead of moving closer"), 15, 0xFFB8CCCF));
         gentleCount = text("3", 64, 0xFF8FE3CF);
         box.addView(gentleCount);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -962,7 +1018,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         } else {
             overlayIcon.setText("👀");
             overlayTitle.setText(com.eyeguard.app.L.t("Too close!"));
-            overlayMsg.setText(com.eyeguard.app.L.t("Hold the phone farther from your eyes.\nThe screen comes back as soon as you move back."));
+            overlayMsg.setText(com.eyeguard.app.L.t("Hold the phone farther from your eyes.\nThe screen comes back as soon as you move back.")
+                    + (multiWindow ? "\n\n" + com.eyeguard.app.L.t("Tip: show the video full screen or make its window bigger, instead of moving closer.") : ""));
         }
     }
 

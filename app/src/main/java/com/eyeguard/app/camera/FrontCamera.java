@@ -58,6 +58,63 @@ public final class FrontCamera {
 
     public boolean isRunning() { return running; }
 
+    // ------------------------------------------------------------------ phones with more than one front camera
+    // Foldables (Galaxy Z Fold/Flip, Pixel Fold, OnePlus Open...) have a camera on the cover screen and one on
+    // the big inner screen; some phones list an extra wide front camera. The right one depends on which screen
+    // is in use, so the choice is remembered per screen size, learnt from the camera that actually sees faces.
+    private String camId;
+
+    private String screenKey() {
+        android.content.res.Configuration cf = ctx.getResources().getConfiguration();
+        return "cam_sw" + (cf.smallestScreenWidthDp / 100);
+    }
+
+    private android.content.SharedPreferences prefs() {
+        return ctx.getSharedPreferences("eyeguard_cam", Context.MODE_PRIVATE);
+    }
+
+    public static java.util.List<String> frontIds(Context c) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        try {
+            CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+            for (String id : cm.getCameraIdList()) {
+                Integer f = cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING);
+                if (f != null && f == CameraCharacteristics.LENS_FACING_FRONT) out.add(id);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    public int frontCount() { return frontIds(ctx).size(); }
+
+    /** The camera saw a face: remember it for this screen (written once). */
+    public void faceSeen() {
+        String id = camId;
+        if (id == null) return;
+        String k = screenKey();
+        if (!id.equals(prefs().getString(k, null))) prefs().edit().putString(k, id).putBoolean(k + "_ok", true).apply();
+    }
+
+    /** True if the camera for this screen has already been confirmed by seeing a face. */
+    public boolean confirmed() { return prefs().getBoolean(screenKey() + "_ok", false); }
+
+    /** No face for a long time while the phone is in use: try the next front camera for this screen. */
+    public synchronized void tryNextCamera() {
+        java.util.List<String> ids = frontIds(ctx);
+        if (ids.size() < 2) return;
+        int i = Math.max(0, ids.indexOf(camId));
+        String next = ids.get((i + 1) % ids.size());
+        prefs().edit().putString(screenKey(), next).putBoolean(screenKey() + "_ok", false).apply();
+        if (running) { stop(); start(); }
+    }
+
+    /** The screen changed (folded / unfolded): reopen with the camera for the new screen. */
+    public synchronized void screenChanged() {
+        String want = prefs().getString(screenKey(), null);
+        if (running && want != null && !want.equals(camId)) { stop(); start(); }
+        else if (running && want == null && camId != null && !camId.equals(frontIds(ctx).isEmpty() ? null : frontIds(ctx).get(0))) { stop(); start(); }
+    }
+
     @SuppressLint("MissingPermission")
     public synchronized void start() {
         if (running) return;
@@ -70,12 +127,12 @@ public final class FrontCamera {
                 CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
                 String id = null;
                 CameraCharacteristics ch = null;
-                for (String c : cm.getCameraIdList()) {
-                    CameraCharacteristics cc = cm.getCameraCharacteristics(c);
-                    Integer f = cc.get(CameraCharacteristics.LENS_FACING);
-                    if (f != null && f == CameraCharacteristics.LENS_FACING_FRONT) { id = c; ch = cc; break; }
-                }
+                java.util.List<String> fronts = frontIds(ctx);
+                String want = prefs().getString(screenKey(), null);
+                id = want != null && fronts.contains(want) ? want : fronts.isEmpty() ? null : fronts.get(0);
                 if (id == null) { fail("No front camera found"); return; }
+                ch = cm.getCameraCharacteristics(id);
+                camId = id;
                 Integer so = ch.get(CameraCharacteristics.SENSOR_ORIENTATION);
                 if (so != null) sensorOrientation = so;
                 Size size = chooseSize(ch);
