@@ -52,6 +52,8 @@ public final class Store {
     public boolean bedtimeOn = false;
     /** Paused from the parent's phone: kids' apps blocked until the parent resumes. */
     public boolean remotePause = false;
+    /** Paused by a parent with the PIN until this time (ms since epoch); 0 = not paused. */
+    public long pausedUntil = 0;
     public int bedStartMin = 21 * 60 + 30, bedEndMin = 6 * 60 + 30;
 
     /** Bedtime or any daily screen-time limit is set. */
@@ -133,6 +135,7 @@ public final class Store {
         protectInCalls = sp.getBoolean("protectInCalls", true);
         bedtimeOn = sp.getBoolean("bedtimeOn", false);
         remotePause = sp.getBoolean("remotePause", false);
+        pausedUntil = sp.getLong("pausedUntil", 0);
         bedStartMin = sp.getInt("bedStart", bedStartMin);
         bedEndMin = sp.getInt("bedEnd", bedEndMin);
         autoAddApps = sp.getBoolean("autoAddApps", true);
@@ -220,7 +223,7 @@ public final class Store {
                     .putInt("darkMode", darkMode)
                     .putBoolean("gentleFirst", gentleFirst)
                     .putBoolean("protectInCalls", protectInCalls)
-                    .putBoolean("bedtimeOn", bedtimeOn).putBoolean("remotePause", remotePause).putInt("bedStart", bedStartMin).putInt("bedEnd", bedEndMin)
+                    .putBoolean("bedtimeOn", bedtimeOn).putBoolean("remotePause", remotePause).putLong("pausedUntil", pausedUntil).putInt("bedStart", bedStartMin).putInt("bedEnd", bedEndMin)
                     .putBoolean("autoAddApps", autoAddApps)
                     .putInt("autoAddMinutes", autoAddMinutes)
                     .putString("removedApps", new JSONArray(removedApps).toString())

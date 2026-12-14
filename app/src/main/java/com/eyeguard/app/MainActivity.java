@@ -65,6 +65,29 @@ public final class MainActivity extends Activity {
         h.removeCallbacksAndMessages(null);
     }
 
+    /** Pause protection for a while (parent PIN), or resume. Needs a parent PIN so children can't use it. */
+    private void pauseRow(LinearLayout card) {
+        boolean pausedNow = st.pausedUntil > System.currentTimeMillis();
+        if (pausedNow) {
+            String t = android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(st.pausedUntil));
+            Ui.row(this, card, Ui.icon(this, "▶️", Ui.WARN_SOFT, 44), "Paused",
+                    L.f("Protection is paused until %s · tap to resume now", t), null, v -> {
+                        startService(new Intent(this, com.eyeguard.app.guard.GuardService.class)
+                                .setAction(com.eyeguard.app.guard.GuardService.ACTION_RESUME_NOW));
+                        v.postDelayed(this::build, 400);
+                    });
+        } else if (st.hasPin()) {
+            Ui.row(this, card, Ui.icon(this, "⏸️", Ui.BLUE_SOFT, 44), "Pause protection",
+                    L.t("For a while, with the parent PIN (15 min to tomorrow)"), null, v ->
+                            startService(new Intent(this, com.eyeguard.app.guard.GuardService.class)
+                                    .setAction(com.eyeguard.app.guard.GuardService.ACTION_ASK_PAUSE)));
+        } else {
+            Ui.row(this, card, Ui.icon(this, "⏸️", Ui.BLUE_SOFT, 44), "Pause protection",
+                    L.t("Set a parent PIN first, so children can't pause it"), null, v -> open(SettingsActivity.class));
+        }
+        Ui.divider(this, card);
+    }
+
     /** Message from us (admin panel) and "please update" when this version is too old. */
     private void serverNotes(LinearLayout body) {
         org.json.JSONObject last = com.eyeguard.app.data.Cloud.last(this);
@@ -125,6 +148,7 @@ public final class MainActivity extends Activity {
             Ui.row(this, lc, Ui.icon(this, "\uD83D\uDC51", Ui.WARN_SOFT, 44), License.paid(this) ? "Premium" : "Eye Safe Kids Premium",
                     License.statusLine(this), null, v -> startActivity(new Intent(this, PlansActivity.class)));
             Ui.divider(this, lc);
+            pauseRow(lc);
             boolean pp = com.eyeguard.app.data.Cloud.isParentPhone(this), cp = com.eyeguard.app.data.Cloud.isChildPhone(this);
             Ui.row(this, lc, Ui.icon(this, "👨‍👩‍👧", Ui.PURPLE_SOFT, 44), "Family link",
                     pp ? L.t("Manage your children's phones") : cp ? L.t("Linked to a parent's phone ✓")

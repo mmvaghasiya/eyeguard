@@ -55,6 +55,8 @@ import java.util.Map;
  */
 public final class GuardService extends Service implements FrontCamera.Listener {
     public static final String ACTION_PAUSE = "pause", ACTION_RESUME = "resume";
+    /** Parent pause with PIN (from a warning, the notification or the home screen), and "resume now". */
+    public static final String ACTION_ASK_PAUSE = "askPause", ACTION_RESUME_NOW = "resumeNow";
     /** Minimum importance: no icon in the status bar, folded at the bottom of the notification list. */
     private static final String CHANNEL = "guard_quiet";
     private static final int NOTE_ID = 7;
@@ -165,6 +167,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         fg = new ForegroundApp(this);
         lock = new AppLock(this, store);
         timeRules = new TimeRules(this, store);
+        timeRules.askPause = this::askPause;
         updateCamera();
         main.post(poll);
     }
@@ -174,6 +177,13 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         String a = intent != null ? intent.getAction() : null;
         if (ACTION_PAUSE.equals(a)) { paused = true; updateCamera(); }
         else if (ACTION_RESUME.equals(a)) { paused = false; updateCamera(); }
+        else if (ACTION_ASK_PAUSE.equals(a)) main.post(this::askPause);
+        else if (ACTION_RESUME_NOW.equals(a)) main.post(() -> {
+            store.pausedUntil = 0;
+            store.save();
+            status = "";
+            updateCamera();
+        });
         else if (a == null) {
             // Started again while Eye Safe Kids is on screen: renew the foreground start so Android
             // gives the camera back, and restart the camera if it had been refused.
@@ -335,12 +345,17 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (camera == null) return;
         long now = SystemClock.elapsedRealtime();
         boolean licensed = com.eyeguard.app.data.License.allowed(this);
-        boolean base = screenOn && !paused && licensed;
+        // Paused by a parent (PIN) for a while: no eye warnings, bedtime or screen time; App Lock stays on.
+        boolean userPause = store.pausedUntil > System.currentTimeMillis()
+                || (pauseUi != null && pauseUi.showing());   // parent is typing the PIN: no new warnings meanwhile
+        if (store.pausedUntil > 0 && store.pausedUntil <= System.currentTimeMillis()) { store.pausedUntil = 0; store.save(); status = ""; }   // pause over
+        boolean base = screenOn && !paused && licensed && !userPause;
         boolean app = base && appOk();
         // App Lock comes first: a locked app is covered at once, and eye checks pause meanwhile.
         lockUp = screenOn && !paused && lock != null && lock.onForeground(lockTarget());
         // Bedtime and daily screen time (after App Lock): a "time's up" screen also pauses eye checks.
-        boolean timeUp = !lockUp && screenOn && !paused && timeRules != null && licensed
+        if (userPause && timeRules != null) timeRules.hide();
+        boolean timeUp = !lockUp && !userPause && screenOn && !paused && timeRules != null && licensed
                 && store.timeRulesOn() && timeRules.tick(onScreen, this::currentUser, parentInFront());
         if (!store.timeRulesOn() && timeRules != null) timeRules.hide();
         if (timeUp) {
@@ -393,6 +408,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             hideOverlay();
             if (gentleUntil > 0) { gentleUntil = 0; hideGentle(); }
             if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
+            else if (userPause && store.pausedUntil > 0) setStatus(com.eyeguard.app.L.f("Paused by a parent until %s", untilText(store.pausedUntil)));
             else if (screenOn && callPause) setStatus("Paused during the call");
             else if (screenOn && otherCam) setStatus("Waiting · another app is using the camera (video call or camera)");
             else if (!screenOn) setStatus("Sleeping (screen off)");
@@ -982,6 +998,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             box.addView(overlayTitle);
             box.addView(overlayMsg);
             box.addView(overlayDetail);
+            if (store.hasPin()) box.addView(pauseLink());
             box.setOnTouchListener((v, e) -> true); // swallow all touches
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -1111,6 +1128,47 @@ public final class GuardService extends Service implements FrontCamera.Listener 
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
+    // ------------------------------------------------------------------ parent pause
+    private PauseOverlay pauseUi;
+
+    /** Shows the PIN + "how long" screen on top of everything. Needs a parent PIN. */
+    private void askPause() {
+        if (!store.hasPin()) {
+            try {
+                startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {}
+            return;
+        }
+        if (pauseUi == null) pauseUi = new PauseOverlay(this, store);
+        pauseUi.show(until -> {
+            store.pausedUntil = until;
+            store.save();
+            long now = SystemClock.elapsedRealtime();
+            if (state != NONE) endBlock(now);
+            hideOverlay();
+            if (gentleUntil > 0) { gentleUntil = 0; hideGentle(); }
+            if (timeRules != null) timeRules.hide();
+            status = "";
+            updateCamera();
+            android.widget.Toast.makeText(this, com.eyeguard.app.L.f("Paused until %s", untilText(until)), android.widget.Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private String untilText(long ms) {
+        java.util.Date d = new java.util.Date(ms);
+        String t = android.text.format.DateFormat.getTimeFormat(this).format(d);
+        return android.text.format.DateUtils.isToday(ms) ? t : com.eyeguard.app.L.f("tomorrow %s", t);
+    }
+
+    /** A small "Pause" button for warning screens; only when a parent PIN is set. */
+    private TextView pauseLink() {
+        TextView t = text("⏸  " + com.eyeguard.app.L.t("Pause protection (parent)"), 15, 0xFF8FE3CF);
+        int p = dp(14);
+        t.setPadding(p, p, p, p);
+        t.setOnClickListener(v -> askPause());
+        return t;
+    }
+
     private void setStatus(String s) {
         if (s.equals(status)) return;
         status = s;
@@ -1122,12 +1180,20 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private Notification note(String text) {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this, CHANNEL)
+        Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(com.eyeguard.app.L.t("Eye Safe Kids is on"))
                 .setContentText(com.eyeguard.app.L.t(text))
                 .setOngoing(true)
-                .setContentIntent(pi)
-                .build();
+                .setContentIntent(pi);
+        boolean pausedNow = store != null && store.pausedUntil > System.currentTimeMillis();
+        if (pausedNow) {
+            b.addAction(new Notification.Action.Builder(null, com.eyeguard.app.L.t("Resume now"), PendingIntent.getService(this, 2,
+                    new Intent(this, GuardService.class).setAction(ACTION_RESUME_NOW), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+        } else if (store != null && store.hasPin()) {
+            b.addAction(new Notification.Action.Builder(null, com.eyeguard.app.L.t("Pause (parent)"), PendingIntent.getService(this, 1,
+                    new Intent(this, GuardService.class).setAction(ACTION_ASK_PAUSE), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+        }
+        return b.build();
     }
 }

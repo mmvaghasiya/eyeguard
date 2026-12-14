@@ -38,6 +38,9 @@ import java.util.Locale;
 public final class TimeRules {
     public interface WhoSource { String current(); }
 
+    /** Opens the parent "Pause protection" screen (set by the protection service). */
+    Runnable askPause;
+
     private final Context c;
     private final Store st;
     private final WindowManager wm;
@@ -261,6 +264,10 @@ public final class TimeRules {
         grantRow.setOrientation(LinearLayout.VERTICAL);
         grantRow.setGravity(Gravity.CENTER);
         box.addView(grantRow);
+        if (st.hasPin() && askPause != null) {
+            TextView pz = text(box, "⏸  " + L.t("Pause protection (parent)"), 15, 0xFF8FE3CF, false);
+            pz.setOnClickListener(v -> askPause.run());
+        }
         TextView home = text(box, L.t("Go to home screen"), 16, 0xFF8FE3CF, true);
         home.setPadding(0, Ui.dp(c, 16), 0, 0);
         home.setOnClickListener(v -> goHome());
