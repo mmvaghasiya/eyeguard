@@ -35,7 +35,15 @@ final class AutoApps {
             "com.waze", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.dialer",
             "com.google.android.contacts", "com.samsung.android.app.contacts", "com.android.vending",
             "com.google.android.calculator", "com.sec.android.app.popupcalculator", "com.google.android.deskclock",
-            "com.sec.android.app.clockpackage", "com.google.android.apps.nbu.files", "com.sec.android.app.myfiles"};
+            "com.sec.android.app.clockpackage", "com.google.android.apps.nbu.files", "com.sec.android.app.myfiles",
+            // chat, calls and work: parents use these a lot on the same phone; add them by hand if wanted
+            "com.tencent.mm", "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
+            "com.facebook.orca", "com.facebook.mlite", "org.thoughtcrime.securesms", "jp.naver.line.android", "com.kakao.talk",
+            "com.viber.voip", "com.skype.raider", "com.microsoft.teams", "com.Slack", "us.zoom.videomeetings",
+            "com.google.android.apps.meetings", "com.google.android.apps.tachyon", "com.imo.android.imoim", "com.truecaller",
+            "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.google.android.gm",
+            "com.microsoft.office.outlook", "com.linkedin.android", "com.google.android.apps.nbu.paisa.user",
+            "com.phonepe.app", "net.one97.paytm", "in.org.npci.upiapp"};
 
     private AutoApps() {}
 
@@ -47,14 +55,14 @@ final class AutoApps {
             UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
             long now = System.currentTimeMillis();
             long start = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
-            Map<String, UsageStats> today = usm.queryAndAggregateUsageStats(start, now);
-            if (today == null || today.isEmpty()) return added;
+            Map<String, Long> today = minutesToday(usm, start, now);
+            if (today.isEmpty()) return added;
             Set<String> never = excluded(c);
             PackageManager pm = c.getPackageManager();
             long limit = st.autoAddMinutes * 60_000L;
-            for (Map.Entry<String, UsageStats> e : today.entrySet()) {
+            for (Map.Entry<String, Long> e : today.entrySet()) {
                 String pkg = e.getKey();
-                if (e.getValue().getTotalTimeInForeground() < limit) continue;
+                if (e.getValue() < limit) continue;
                 if (st.apps.contains(pkg) || st.removedApps.contains(pkg) || never.contains(pkg)) continue;
                 if (pm.getLaunchIntentForPackage(pkg) == null) continue;   // only apps a child can open
                 try {
@@ -73,6 +81,28 @@ final class AutoApps {
         return added;
     }
 
+    /** Time each app was in front since midnight, from Android's open/close notes (only today's). */
+    private static Map<String, Long> minutesToday(UsageStatsManager usm, long start, long now) {
+        Map<String, Long> total = new java.util.HashMap<>();
+        Map<String, Long> openSince = new java.util.HashMap<>();
+        android.app.usage.UsageEvents ev = usm.queryEvents(start, now);
+        android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event();
+        while (ev.hasNextEvent()) {
+            ev.getNextEvent(e);
+            int t = e.getEventType();
+            String p = e.getPackageName();
+            if (t == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                openSince.put(p, e.getTimeStamp());
+            } else if (t == android.app.usage.UsageEvents.Event.MOVE_TO_BACKGROUND) {
+                Long s = openSince.remove(p);
+                if (s != null) total.put(p, (total.containsKey(p) ? total.get(p) : 0L) + (e.getTimeStamp() - s));
+            }
+        }
+        for (Map.Entry<String, Long> o : openSince.entrySet())
+            total.put(o.getKey(), (total.containsKey(o.getKey()) ? total.get(o.getKey()) : 0L) + Math.min(now - o.getValue(), 3600_000L));
+        return total;
+    }
+
     private static Set<String> excluded(Context c) {
         Set<String> s = new HashSet<>();
         java.util.Collections.addAll(s, NEVER);
@@ -85,6 +115,10 @@ final class AutoApps {
                 s.add(r.activityInfo.packageName);                                   // camera apps
             for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_DIAL), 0))
                 s.add(r.activityInfo.packageName);                                   // phone apps
+            for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:1")), 0))
+                s.add(r.activityInfo.packageName);                                   // SMS apps
+            for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:a@b.c")), 0))
+                s.add(r.activityInfo.packageName);                                   // e-mail apps
             android.view.inputmethod.InputMethodManager imm =
                     (android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
             for (android.view.inputmethod.InputMethodInfo i : imm.getInputMethodList()) s.add(i.getPackageName()); // keyboards

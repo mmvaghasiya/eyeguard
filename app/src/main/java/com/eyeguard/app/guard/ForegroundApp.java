@@ -11,17 +11,21 @@ import android.os.Process;
  * Which apps are on screen, from Android's "Usage access" (no Accessibility, nothing leaves the phone).
  * Only the last few seconds of app-switch events are read each time, so it costs almost nothing.
  *
- * Phones can show several apps at once: split screen (YouTube above, Maps below), pop-up windows,
- * picture-in-picture video and the big screens of foldables. On Android 10+ every app on screen stays
- * "resumed" or "paused" until it is "stopped", so all of them are tracked, not just the last one touched.
+ * Phones can show two apps at once (split screen: YouTube above, Maps below; pop-up windows). On Android
+ * 10+ both stay "resumed", so a second app opened together with the one in front is counted too. Apps
+ * that were left (paused) never count, even if Android's note that they stopped arrives late.
  */
 public final class ForegroundApp {
     private final Context c;
     private final UsageStatsManager usm;
     private long lastQuery;
     private String current = "", currentClass = "";
-    /** Activities on screen now (package/class), Android 10+. */
+    /** Activities resumed and not stopped (package/class -> package), Android 10+, most recent last. */
     private final java.util.LinkedHashMap<String, String> onScreen = new java.util.LinkedHashMap<>();
+    /** When each of them was last resumed, and whether it was paused since. */
+    private final java.util.HashMap<String, Long> resumedAt = new java.util.HashMap<>();
+    private final java.util.HashSet<String> pausedSince = new java.util.HashSet<>();
+    private long currentAt;
 
     public ForegroundApp(Context c) {
         this.c = c.getApplicationContext();
@@ -52,7 +56,7 @@ public final class ForegroundApp {
         // late; an app's "stopped" event missed by the quick checks would otherwise leave it "on screen".
         boolean rebuild = lastQuery == 0 || now - lastRebuild > 20_000L;
         long from = rebuild ? now - 30 * 60 * 1000L : lastQuery - 2000;
-        if (rebuild) { onScreen.clear(); current = ""; currentClass = ""; lastRebuild = now; }
+        if (rebuild) { onScreen.clear(); resumedAt.clear(); pausedSince.clear(); current = ""; currentClass = ""; lastRebuild = now; }
         try {
             UsageEvents ev = usm.queryEvents(from, now);
             UsageEvents.Event e = new UsageEvents.Event();
@@ -63,13 +67,17 @@ public final class ForegroundApp {
                 if (t == UsageEvents.Event.MOVE_TO_FOREGROUND || (Build.VERSION.SDK_INT >= 29 && t == UsageEvents.Event.ACTIVITY_RESUMED)) {
                     current = e.getPackageName();
                     currentClass = String.valueOf(e.getClassName());
+                    currentAt = e.getTimeStamp();
                     onScreen.remove(key);
                     onScreen.put(key, current);          // most recent last
+                    resumedAt.put(key, e.getTimeStamp());
+                    pausedSince.remove(key);
                 } else if (Build.VERSION.SDK_INT >= 29) {
-                    // Android 10+: "paused" apps can still be on screen (the other half of a split screen,
-                    // a picture-in-picture video); only "stopped" means gone.
+                    if (t == UsageEvents.Event.ACTIVITY_PAUSED) pausedSince.add(key);
                     if (t == UsageEvents.Event.ACTIVITY_STOPPED || t == 24 /* ACTIVITY_DESTROYED */) {
                         onScreen.remove(key);
+                        resumedAt.remove(key);
+                        pausedSince.remove(key);
                         if (e.getPackageName().equals(current) && String.valueOf(e.getClassName()).equals(currentClass))
                             current = lastOnScreen();
                     }
@@ -119,14 +127,23 @@ public final class ForegroundApp {
         java.util.ArrayList<String> out = new java.util.ArrayList<>();
         if (homeInFront()) return out;
         if (!current.isEmpty()) out.add(current);
-        java.util.ArrayList<String> rest = new java.util.ArrayList<>(onScreen.values());
-        java.util.Collections.reverse(rest);
+        // A second app counts as on screen only in the split-screen pattern: it is still "resumed" (never
+        // paused) and was opened together with the app in front (within a few seconds before it, or after).
+        // An app that was paused when the next one opened has simply been left; if Android's "stopped"
+        // note for it is late or lost, it must not keep getting warnings (e.g. YouTube left, WeChat opened).
         java.util.Set<String> h = homes();
-        for (String p : rest)
-            if (!out.contains(p) && !p.equals(c.getPackageName()) && !p.equals("com.android.systemui") && !h.contains(p)) out.add(p);
+        java.util.ArrayList<String> keys = new java.util.ArrayList<>(onScreen.keySet());
+        java.util.Collections.reverse(keys);
+        for (String k : keys) {
+            String p = onScreen.get(k);
+            if (p == null || out.contains(p) || p.equals(c.getPackageName()) || p.equals("com.android.systemui") || h.contains(p)) continue;
+            Long at = resumedAt.get(k);
+            if (pausedSince.contains(k) || at == null || at < currentAt - 5000) continue;
+            out.add(p);
+        }
         return out;
     }
 
     /** Screen off: nothing is on screen. */
-    public void reset() { lastQuery = 0; onScreen.clear(); current = ""; currentClass = ""; }
+    public void reset() { lastQuery = 0; onScreen.clear(); resumedAt.clear(); pausedSince.clear(); current = ""; currentClass = ""; }
 }
