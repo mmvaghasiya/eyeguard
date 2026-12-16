@@ -2,10 +2,9 @@ name: Server
 
 # Tests the server (licences, payments, referrals, family, admin) on the Firebase emulators,
 # then deploys it to Firebase (project eye-safe-kids) when FIREBASE_SERVICE_ACCOUNT is set.
+# Manual only (saves GitHub minutes): the owner deploys from his PC with
+# "Eye Safe Kids server/Put server online.bat". Run this by hand to test server changes.
 on:
-  push:
-    branches: [main]
-    paths: ["server/**", ".github/workflows/server.yml"]
   workflow_dispatch:
 
 concurrency: { group: server, cancel-in-progress: false }
