@@ -14,10 +14,10 @@ const DEFAULT_CONFIG = {
   minVersion: 0,              // versionCode below this is asked to update
   announcement: '',           // short message shown on every phone's home screen ('' = none)
   plans: [
-    { id: 'm1', months: 1, rupees: 25, play: 'esk_m1' },
-    { id: 'm3', months: 3, rupees: 65, play: 'esk_m3' },
-    { id: 'm6', months: 6, rupees: 115, play: 'esk_m6' },
-    { id: 'm12', months: 12, rupees: 199, play: 'esk_m12' },
+    { id: 'm1', months: 1, rupees: 10, play: 'esk_m1' },
+    { id: 'm3', months: 3, rupees: 27, play: 'esk_m3' },
+    { id: 'm6', months: 6, rupees: 49, play: 'esk_m6' },
+    { id: 'm12', months: 12, rupees: 89, play: 'esk_m12' },
   ],
 };
 

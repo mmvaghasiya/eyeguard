@@ -42,6 +42,10 @@ public final class Store {
     // ---- App Lock (off until a parent turns it on)
     /** Safe distance given to each new child (chosen in setup; changeable per child). */
     public float childFt = 1.5f;
+    /** Screen time and who the phone is for, from the setup questions (new children get these). */
+    public int defaultDailyMin = 0, defaultWeekendMin = 0;
+    /** 0 = a child's phone, 1 = shared by child and parent, 2 = only my own eyes. */
+    public int usedBy = 0;
     /** In a dark room: 0 = same as daytime, 1 = fewer false alarms (default), 2 = pause eye checks. */
     public int darkMode = 1;
     /** First give a 3-second "move back" countdown before the screen goes dark (again after 2 minutes). */
@@ -54,6 +58,8 @@ public final class Store {
     public boolean remotePause = false;
     /** Paused by a parent with the PIN until this time (ms since epoch); 0 = not paused. */
     public long pausedUntil = 0;
+    /** "" = everything paused; otherwise only this app is paused. */
+    public String pausedPkg = "";
     public int bedStartMin = 21 * 60 + 30, bedEndMin = 6 * 60 + 30;
 
     /** Bedtime or any daily screen-time limit is set. */
@@ -73,6 +79,23 @@ public final class Store {
     /** Per app: how a locked app opens. Missing = the general setting above. */
     public static final int LOCK_PIN = 0, LOCK_FACE_OR_PIN = 1, LOCK_FACE_ONLY = 2;
     public final java.util.Map<String, Integer> lockModes = new java.util.HashMap<>();
+
+    /** Per locked app: ids of the people whose face may open it. Missing or empty = every parent. */
+    public final java.util.Map<String, java.util.Set<String>> lockWho = new java.util.HashMap<>();
+
+    /** May this recognised person open this locked app with their face? */
+    public boolean canOpen(String pkg, Person p) {
+        if (p == null) return false;
+        java.util.Set<String> who = pkg == null ? null : lockWho.get(pkg);
+        return who == null || who.isEmpty() ? p.parent : who.contains(p.id);
+    }
+
+    private String lockWhoJson() {
+        JSONObject o = new JSONObject();
+        try { for (java.util.Map.Entry<String, java.util.Set<String>> e : lockWho.entrySet()) o.put(e.getKey(), new JSONArray(e.getValue())); }
+        catch (Exception ignored) {}
+        return o.toString();
+    }
 
     public int lockModeFor(String pkg) {
         Integer m = lockModes.get(pkg);
@@ -130,12 +153,16 @@ public final class Store {
         checkEverySec = sp.getInt("checkEvery2", DEFAULT_CHECK_SEC);
         appLockOn = sp.getBoolean("appLockOn", false);
         childFt = sp.getFloat("childFt", 1.5f);
+        defaultDailyMin = sp.getInt("defaultDailyMin", 0);
+        defaultWeekendMin = sp.getInt("defaultWeekendMin", 0);
+        usedBy = sp.getInt("usedBy", 0);
         darkMode = sp.getInt("darkMode", 1);
         gentleFirst = sp.getBoolean("gentleFirst", true);
         protectInCalls = sp.getBoolean("protectInCalls", true);
         bedtimeOn = sp.getBoolean("bedtimeOn", false);
         remotePause = sp.getBoolean("remotePause", false);
         pausedUntil = sp.getLong("pausedUntil", 0);
+        pausedPkg = sp.getString("pausedPkg", "");
         bedStartMin = sp.getInt("bedStart", bedStartMin);
         bedEndMin = sp.getInt("bedEnd", bedEndMin);
         autoAddApps = sp.getBoolean("autoAddApps", true);
@@ -151,6 +178,18 @@ public final class Store {
             JSONObject lm = new JSONObject(sp.getString("lockModes", "{}"));
             java.util.Iterator<String> it = lm.keys();
             while (it.hasNext()) { String k = it.next(); lockModes.put(k, lm.getInt(k)); }
+        } catch (Exception ignored) {}
+        lockWho.clear();
+        try {
+            JSONObject lw = new JSONObject(sp.getString("lockWho", "{}"));
+            java.util.Iterator<String> it2 = lw.keys();
+            while (it2.hasNext()) {
+                String k = it2.next();
+                JSONArray a = lw.getJSONArray(k);
+                java.util.Set<String> set = new java.util.LinkedHashSet<>();
+                for (int j = 0; j < a.length(); j++) set.add(a.getString(j));
+                lockWho.put(k, set);
+            }
         } catch (Exception ignored) {}
         lockedApps.clear();
         try {
@@ -220,15 +259,17 @@ public final class Store {
                     .putInt("checkEvery2", checkEverySec)
                     .putBoolean("appLockOn", appLockOn)
                     .putFloat("childFt", childFt)
+                    .putInt("defaultDailyMin", defaultDailyMin).putInt("defaultWeekendMin", defaultWeekendMin).putInt("usedBy", usedBy)
                     .putInt("darkMode", darkMode)
                     .putBoolean("gentleFirst", gentleFirst)
                     .putBoolean("protectInCalls", protectInCalls)
-                    .putBoolean("bedtimeOn", bedtimeOn).putBoolean("remotePause", remotePause).putLong("pausedUntil", pausedUntil).putInt("bedStart", bedStartMin).putInt("bedEnd", bedEndMin)
+                    .putBoolean("bedtimeOn", bedtimeOn).putBoolean("remotePause", remotePause).putLong("pausedUntil", pausedUntil).putString("pausedPkg", pausedPkg).putInt("bedStart", bedStartMin).putInt("bedEnd", bedEndMin)
                     .putBoolean("autoAddApps", autoAddApps)
                     .putInt("autoAddMinutes", autoAddMinutes)
                     .putString("removedApps", new JSONArray(removedApps).toString())
                     .putBoolean("lockParentFace", lockParentFace)
                     .putString("lockModes", new JSONObject(lockModes).toString())
+                    .putString("lockWho", lockWhoJson())
                     .putString("lockedApps", new JSONArray(lockedApps).toString())
                     .putString("apps", new JSONArray(apps).toString())
                     .putBoolean("wantRunning", wantRunning)
@@ -245,6 +286,8 @@ public final class Store {
         p.name = "Child " + (people.size() + 1);
         p.rules.limitFt = childFt;
         p.rules.action = everyone.action;
+        p.rules.dailyLimitMin = defaultDailyMin;
+        p.rules.weekendLimitMin = defaultWeekendMin;
         people.add(p);
         return p;
     }

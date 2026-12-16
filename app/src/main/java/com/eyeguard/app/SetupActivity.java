@@ -25,7 +25,10 @@ import java.util.List;
  */
 public final class SetupActivity extends Activity {
     private boolean appsCustom;
-    private static final int LANGUAGE = -3, WELCOME = -2, CONSENT = -1, PIN = 100, CHILD = 101, DONE = 102, APPS = 103, OFTEN = 104, DIST = 105;
+    private static final int LANGUAGE = -3, WELCOME = -2, CONSENT = -1, PIN = 100, CHILD = 101, DONE = 102, APPS = 103, OFTEN = 104, DIST = 105, QUESTIONS = 106;
+    // answers to the quick questions (-1 = not answered yet)
+    private int qWho = -1, qAge = -1;
+    private boolean qHealthy = true, qMoney, qDating, qPhotos;
     private Store st;
     private final List<Integer> steps = new ArrayList<>();
     private int pos;
@@ -38,12 +41,11 @@ public final class SetupActivity extends Activity {
         registerBack();
         steps.add(LANGUAGE);
         steps.add(WELCOME);
+        steps.add(QUESTIONS);
         steps.add(CONSENT);
         steps.add(Perms.CAMERA);
         steps.add(Perms.OVERLAY);
         steps.add(Perms.USAGE);
-        steps.add(APPS);
-        steps.add(DIST);
         if (Build.VERSION.SDK_INT >= 33) steps.add(Perms.NOTIFY);
         if (Perms.available(this, Perms.TAMPER)) steps.add(Perms.TAMPER);
         steps.add(Perms.BATTERY);
@@ -75,7 +77,9 @@ public final class SetupActivity extends Activity {
     private void next() {
         asked = false;
         pos = Math.min(steps.size() - 1, pos + 1);
-        while (pos < steps.size() - 1 && ((isPerm(step()) && Perms.ok(this, step())) || (step() == PIN && st.hasPin()))) pos++;
+        while (pos < steps.size() - 1 && ((isPerm(step()) && Perms.ok(this, step())) || (step() == PIN && st.hasPin())
+                || (step() == CHILD && st.usedBy == 2))) pos++;
+        com.eyeguard.app.data.Cloud.event(this, "setup_" + stepName(step()));
         build();
     }
 
@@ -110,7 +114,7 @@ public final class SetupActivity extends Activity {
                             + "• Each child gets their own safe distance and rules\n"
                             + "• Timed eye breaks (20-20-20 rule)\n"
                             + "• Works over YouTube, Netflix, games and chats\n"
-                            + "• Everything stays on this phone\n\nSetup takes about 3 minutes.");
+                            + "• Everything stays on this phone\n\nSetup takes about 2 minutes.");
             Ui.button(this, body, "Get started", true, v -> next());
             return;
         }
@@ -140,6 +144,7 @@ public final class SetupActivity extends Activity {
             });
             return;
         }
+        if (s == QUESTIONS) { questions(body); return; }
         if (isPerm(s)) { permPage(body, s); return; }
         if (s == APPS) {
             page(body, "📱", Ui.PRIMARY_SOFT, "Where should Eye Safe Kids watch?",
@@ -219,7 +224,9 @@ public final class SetupActivity extends Activity {
                     next();
                 });
             }));
-            Ui.button(this, body, "Later", false, v -> next());
+            // with children, a PIN is needed so they can't switch things off or give themselves more time
+            if (st.usedBy == 2 && !st.appLockOn) Ui.button(this, body, "Later", false, v -> next());
+            else Ui.note(this, body, "Needed so children can't change settings or switch protection off.").setGravity(Gravity.CENTER);
             return;
         }
         if (s == CHILD) {
@@ -243,9 +250,123 @@ public final class SetupActivity extends Activity {
             st.wantRunning = true;
             st.save();
             GuardService.start(this);
+            com.eyeguard.app.data.Cloud.event(this, "protection_on");
+            com.eyeguard.app.data.Cloud.maybeSync(this, 0, null);
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
             finish();
         });
+    }
+
+    // ------------------------------------------------------------------ quick questions
+    private static String stepName(int s) {
+        switch (s) {
+            case LANGUAGE: return "language"; case WELCOME: return "welcome"; case QUESTIONS: return "questions";
+            case CONSENT: return "consent"; case PIN: return "pin"; case CHILD: return "child"; case DONE: return "done";
+            default: return "perm" + s;
+        }
+    }
+
+    private void questions(LinearLayout body) {
+        page(body, "👋", Ui.PRIMARY_SOFT, "A few quick questions", "Eye Safe Kids sets everything up from your answers. You can change anything later.");
+        LinearLayout c = Ui.card(this, body);
+        Ui.title(this, c, "Whose eyes are we protecting?");
+        chips(c, new String[]{L.t("My child's"), L.t("My child's and mine"), L.t("Only mine")}, qWho, i -> { qWho = i; build(); });
+        if (qWho == 0 || qWho == 1) {
+            Ui.space(this, c, 10);
+            Ui.title(this, c, "How old is your child?");
+            Ui.note(this, c, "With more than one child, choose the youngest.");
+            chips(c, new String[]{L.t("Under 6"), L.t("6 to 10"), L.t("11 to 17")}, qAge, i -> { qAge = i; build(); });
+            Ui.space(this, c, 10);
+            toggle(c, L.t("Healthy daily screen time and bedtime (recommended)"), qHealthy, on -> { qHealthy = on; build(); });
+        }
+        Ui.space(this, c, 10);
+        Ui.title(this, c, "Keep private apps locked?");
+        Ui.note(this, c, "They stay dark until you open them with your PIN or face. Optional.");
+        toggle(c, "🏦  " + L.t("Banking & UPI apps"), qMoney, on -> { qMoney = on; build(); });
+        toggle(c, "💬  " + L.t("Dating apps"), qDating, on -> { qDating = on; build(); });
+        toggle(c, "🖼️  " + L.t("Photos & gallery"), qPhotos, on -> { qPhotos = on; build(); });
+        Ui.button(this, body, "Continue", true, v -> {
+            if (qWho < 0) { Toast.makeText(this, L.t("Please choose whose eyes to protect"), Toast.LENGTH_SHORT).show(); return; }
+            if (qWho != 2 && qAge < 0) { Toast.makeText(this, L.t("Please choose your child's age"), Toast.LENGTH_SHORT).show(); return; }
+            applyAnswers();
+            next();
+        });
+    }
+
+    /** Sets sensible defaults from the answers. Everything can be changed later. */
+    private void applyAnswers() {
+        st.usedBy = qWho;
+        st.onlyChosenApps = true;
+        if (st.apps.isEmpty()) java.util.Collections.addAll(st.apps, Store.POPULAR_APPS);
+        boolean kids = qWho != 2;
+        // safe distance: little arms can't hold a phone far away, so younger children get a reachable limit
+        float ft = !kids ? 1.25f : qAge == 0 ? 1.0f : qAge == 1 ? 1.25f : 1.5f;
+        st.childFt = ft;
+        st.everyone.limitFt = ft;
+        for (Person p : st.people) if (!p.parent) p.rules.limitFt = ft;
+        st.gentleFirst = true;
+        int daily = 0, weekend = 0;
+        if (kids && qHealthy) {
+            daily = qAge == 0 ? 60 : qAge == 1 ? 120 : 180;
+            weekend = daily + (qAge == 0 ? 30 : 60);
+            st.bedtimeOn = true;
+            st.bedStartMin = qAge == 0 ? 20 * 60 : qAge == 1 ? 21 * 60 : 22 * 60;
+            st.bedEndMin = qAge == 0 ? 7 * 60 : 6 * 60 + 30;
+        } else {
+            st.bedtimeOn = false;
+        }
+        st.defaultDailyMin = daily;
+        st.defaultWeekendMin = weekend;
+        // a child's own phone: the limits also apply to faces not added yet
+        if (qWho == 0) { st.everyone.dailyLimitMin = daily; st.everyone.weekendLimitMin = weekend; }
+        for (Person p : st.people) if (!p.parent) { p.rules.dailyLimitMin = daily; p.rules.weekendLimitMin = weekend; }
+        int locked = 0;
+        if (qMoney) locked += AppsActivity.lockGroup(this, st, AppsActivity.MONEY, AppsActivity.MONEY_WORDS);
+        if (qDating) locked += AppsActivity.lockGroup(this, st, AppsActivity.DATING, AppsActivity.DATING_WORDS);
+        if (qPhotos) locked += AppsActivity.lockGroup(this, st, AppsActivity.PHOTOS, AppsActivity.PHOTOS_WORDS);
+        if (qMoney || qDating || qPhotos) st.appLockOn = true;
+        st.save();
+        com.eyeguard.app.data.Cloud.event(this, "answers_who" + qWho + "_age" + qAge + (qHealthy ? "_limits" : "") + (locked > 0 ? "_lock" : ""));
+    }
+
+    private interface IntSink { void set(int i); }
+    private interface BoolSink { void set(boolean on); }
+
+    private void chips(LinearLayout parent, String[] labels, int selected, IntSink sink) {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < labels.length; i++) {
+            final int k = i;
+            TextView b = new TextView(this);
+            b.setText(labels[i]);
+            b.setTextSize(16);
+            b.setTextColor(i == selected ? android.graphics.Color.WHITE : Ui.INK);
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            int p = Ui.dp(this, 14);
+            b.setPadding(p, p, p, p);
+            android.graphics.drawable.GradientDrawable bg = Ui.round(i == selected ? Ui.PRIMARY : 0xFFF3F7F7, Ui.dp(this, 14));
+            b.setBackground(bg);
+            b.setText((i == selected ? "✓  " : "") + labels[i]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dp(this, 8);
+            b.setOnClickListener(v -> sink.set(k));
+            wrap.addView(b, lp);
+        }
+        parent.addView(wrap);
+    }
+
+    private void toggle(LinearLayout parent, String label, boolean on, BoolSink sink) {
+        TextView b = new TextView(this);
+        b.setText((on ? "☑  " : "☐  ") + label);
+        b.setTextSize(16);
+        b.setTextColor(Ui.INK);
+        int p = Ui.dp(this, 12);
+        b.setPadding(p, p, p, p);
+        b.setBackground(Ui.round(on ? Ui.PRIMARY_SOFT : 0xFFF3F7F7, Ui.dp(this, 14)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 8);
+        b.setOnClickListener(v -> sink.set(!on));
+        parent.addView(b, lp);
     }
 
     private void registerBack() {

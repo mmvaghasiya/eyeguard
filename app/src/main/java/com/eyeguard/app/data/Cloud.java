@@ -181,9 +181,23 @@ public final class Cloud {
         String acks = sp(c).getString("acks", "");
         if (!acks.isEmpty()) extra.put("ack", new JSONArray(acks));
         if (isChildPhone(c)) extra.put("state", state(c));
+        String evq = sp(c).getString("evQueue", "[]");
+        if (!"[]".equals(evq)) extra.put("events", new JSONArray(evq));
+        long errAfter = sp(c).getLong("errSentAt", 0);
+        JSONArray errs = ErrorLog.since(errAfter, 10);
+        if (errs.length() > 0) extra.put("errors", errs);
         JSONObject r = post(c, "status", extra);
         save(c, r);
-        sp(c).edit().putString("acks", "").apply();
+        SharedPreferences.Editor ed = sp(c).edit().putString("acks", "");
+        if (extra.has("events")) {
+            // keep anything queued while this call was running
+            JSONArray now = new JSONArray(sp(c).getString("evQueue", "[]")), was = extra.getJSONArray("events");
+            JSONArray rest = new JSONArray();
+            for (int i = was.length(); i < now.length(); i++) rest.put(now.get(i));
+            ed.putString("evQueue", rest.toString());
+        }
+        if (errs.length() > 0) ed.putLong("errSentAt", errs.getJSONObject(errs.length() - 1).optLong("t"));
+        ed.apply();
         JSONArray cmds = r.optJSONArray("cmds");
         if (cmds != null && cmds.length() > 0) {
             JSONArray done = new JSONArray();
@@ -259,6 +273,23 @@ public final class Cloud {
             }
             st.save();
         });
+    }
+
+    // ------------------------------------------------------------------ usage counts and error reports
+    /**
+     * Counts a step or feature use for the admin overview (setup steps reached, protection turned on…).
+     * Only the name is sent; each name once per install. Sent with the next check-in.
+     */
+    public static void event(Context c, String name) {
+        try {
+            SharedPreferences s = sp(c);
+            JSONArray sent = new JSONArray(s.getString("evDone", "[]"));
+            for (int i = 0; i < sent.length(); i++) if (name.equals(sent.getString(i))) return;
+            sent.put(name);
+            JSONArray q = new JSONArray(s.getString("evQueue", "[]"));
+            if (q.length() < 100) q.put(name);
+            s.edit().putString("evDone", sent.toString()).putString("evQueue", q.toString()).apply();
+        } catch (Exception ignored) {}
     }
 
     // ------------------------------------------------------------------ helpers

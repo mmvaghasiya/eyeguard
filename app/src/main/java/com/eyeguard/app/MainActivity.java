@@ -54,6 +54,15 @@ public final class MainActivity extends Activity {
         if (st.wantRunning && Perms.ok(this, Perms.CAMERA)) GuardService.start(this);   // also renews camera access
         Updater.maybeCheck(this);
         UpdateJob.schedule(this);
+        android.content.SharedPreferences usp = getSharedPreferences("eyeguard", MODE_PRIVATE);
+        if (System.currentTimeMillis() - usp.getLong("latestCheckedAt", 0) > 3 * 3600_000L) {
+            usp.edit().putLong("latestCheckedAt", System.currentTimeMillis()).apply();
+            new Thread(() -> { Updater.refreshLatest(this); runOnUiThread(this::build); }, "latest").start();
+        }
+        if (getIntent() != null && getIntent().getBooleanExtra("update", false)) {
+            getIntent().removeExtra("update");
+            Updater.openUpdate(this, m -> runOnUiThread(() -> android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show()));
+        }
         com.eyeguard.app.data.Cloud.maybeSync(this, 60_000L, this::build);
         build();
         h.postDelayed(this::build, 700); // pick up the service status
@@ -65,13 +74,20 @@ public final class MainActivity extends Activity {
         h.removeCallbacksAndMessages(null);
     }
 
+    private String appLabel(String pkg) {
+        try { return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); }
+        catch (Exception e) { return pkg; }
+    }
+
     /** Pause protection for a while (parent PIN), or resume. Needs a parent PIN so children can't use it. */
     private void pauseRow(LinearLayout card) {
         boolean pausedNow = st.pausedUntil > System.currentTimeMillis();
         if (pausedNow) {
             String t = android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(st.pausedUntil));
+            String where = st.pausedPkg.isEmpty() ? "" : appLabel(st.pausedPkg);
             Ui.row(this, card, Ui.icon(this, "▶️", Ui.WARN_SOFT, 44), "Paused",
-                    L.f("Protection is paused until %s · tap to resume now", t), null, v -> {
+                    where.isEmpty() ? L.f("Protection is paused until %s · tap to resume now", t)
+                            : L.f("Paused in %1$s until %2$s · tap to resume now", where, t), null, v -> {
                         startService(new Intent(this, com.eyeguard.app.guard.GuardService.class)
                                 .setAction(com.eyeguard.app.guard.GuardService.ACTION_RESUME_NOW));
                         v.postDelayed(this::build, 400);
@@ -86,6 +102,17 @@ public final class MainActivity extends Activity {
                     L.t("Set a parent PIN first, so children can't pause it"), null, v -> open(SettingsActivity.class));
         }
         Ui.divider(this, card);
+    }
+
+    /** "Update available" card, always one tap away. */
+    private void updateCard(LinearLayout body) {
+        if (!Updater.updateAvailable(this)) return;
+        LinearLayout c = Ui.card(this, body);
+        c.setBackground(Ui.round(Ui.PRIMARY_SOFT, Ui.dp(this, 22)));
+        final TextView[] msg = new TextView[1];
+        Ui.row(this, c, Ui.icon(this, "⬆️", Color.WHITE, 44), "Update available",
+                L.f("Version %s is ready · tap to update", Updater.latestName(this)), null,
+                v -> Updater.openUpdate(this, m -> runOnUiThread(() -> android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show())));
     }
 
     /** Message from us (admin panel) and "please update" when this version is too old. */
@@ -141,6 +168,7 @@ public final class MainActivity extends Activity {
         Ui.space(this, body, 18);
 
         hero(body);
+        updateCard(body);
         serverNotes(body);
 
         if (parent) {

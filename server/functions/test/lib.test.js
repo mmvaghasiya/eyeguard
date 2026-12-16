@@ -53,5 +53,5 @@ test('codes and plans', () => {
   assert.match(L.newCode(), /^[A-HJ-NP-Z2-9]{6}$/);
   const cfg = L.config({});
   assert.equal(L.plan(cfg, 'esk_m12').months, 12);
-  assert.equal(L.plan(cfg, 'm3').rupees, 65);
+  assert.equal(L.plan(cfg, 'm3').rupees, 27);
 });

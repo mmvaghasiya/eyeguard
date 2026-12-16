@@ -32,6 +32,8 @@ public final class UpdateJob extends JobService {
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             try { com.eyeguard.app.data.Cloud.syncNow(app); } catch (Exception ignored) {}
+            Updater.refreshLatest(app);
+            Updater.remind(app);
             if (Updater.enabled(app)) Updater.checkNow(app, m -> jobFinished(p, false));
             else jobFinished(p, false);
         }, "update-job").start();

@@ -180,6 +180,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         else if (ACTION_ASK_PAUSE.equals(a)) main.post(this::askPause);
         else if (ACTION_RESUME_NOW.equals(a)) main.post(() -> {
             store.pausedUntil = 0;
+            store.pausedPkg = "";
             store.save();
             status = "";
             updateCamera();
@@ -346,16 +347,24 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         long now = SystemClock.elapsedRealtime();
         boolean licensed = com.eyeguard.app.data.License.allowed(this);
         // Paused by a parent (PIN) for a while: no eye warnings, bedtime or screen time; App Lock stays on.
-        boolean userPause = store.pausedUntil > System.currentTimeMillis()
+        boolean pauseActive = store.pausedUntil > System.currentTimeMillis();
+        boolean userPause = (pauseActive && store.pausedPkg.isEmpty())
                 || (pauseUi != null && pauseUi.showing());   // parent is typing the PIN: no new warnings meanwhile
-        if (store.pausedUntil > 0 && store.pausedUntil <= System.currentTimeMillis()) { store.pausedUntil = 0; store.save(); status = ""; }   // pause over
+        if (store.pausedUntil > 0 && store.pausedUntil <= System.currentTimeMillis()) { store.pausedUntil = 0; store.pausedPkg = ""; store.save(); status = ""; }   // pause over
         boolean base = screenOn && !paused && licensed && !userPause;
         boolean app = base && appOk();
+        // Paused for one app only: that app is not protected while it is on screen; other apps are.
+        boolean appPause = pauseActive && !store.pausedPkg.isEmpty() && onScreen.contains(store.pausedPkg);
+        if (appPause) {
+            boolean other = false;
+            for (String p : onScreen) if (!p.equals(store.pausedPkg) && store.apps.contains(p)) other = true;
+            if (!other) app = false;
+        }
         // App Lock comes first: a locked app is covered at once, and eye checks pause meanwhile.
         lockUp = screenOn && !paused && lock != null && lock.onForeground(lockTarget());
         // Bedtime and daily screen time (after App Lock): a "time's up" screen also pauses eye checks.
         if (userPause && timeRules != null) timeRules.hide();
-        boolean timeUp = !lockUp && !userPause && screenOn && !paused && timeRules != null && licensed
+        boolean timeUp = !lockUp && !userPause && !appPause && screenOn && !paused && timeRules != null && licensed
                 && store.timeRulesOn() && timeRules.tick(onScreen, this::currentUser, parentInFront());
         if (!store.timeRulesOn() && timeRules != null) timeRules.hide();
         if (timeUp) {
@@ -409,6 +418,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             if (gentleUntil > 0) { gentleUntil = 0; hideGentle(); }
             if (paused) setStatus("Paused while Eye Safe Kids's camera screen is open");
             else if (userPause && store.pausedUntil > 0) setStatus(com.eyeguard.app.L.f("Paused by a parent until %s", untilText(store.pausedUntil)));
+            else if (appPause) setStatus(com.eyeguard.app.L.f("Paused in %1$s until %2$s", appName(store.pausedPkg), untilText(store.pausedUntil)));
             else if (screenOn && callPause) setStatus("Paused during the call");
             else if (screenOn && otherCam) setStatus("Waiting · another app is using the camera (video call or camera)");
             else if (!screenOn) setStatus("Sleeping (screen off)");
@@ -525,7 +535,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             boolean parent = false, other = false;
             for (ProximityJudge.Seen sn : r.seen) {
                 if (sn.ignored && "Not a face".equals(sn.label)) continue;
-                if (sn.recognised && sn.person != null && sn.person.parent) parent = true;
+                if (sn.recognised && sn.person != null && lock.allowedNow(sn.person)) parent = true;
                 else if (sn.recognised) other = true;
             }
             final boolean fp = parent, fo = other;
@@ -1140,8 +1150,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             return;
         }
         if (pauseUi == null) pauseUi = new PauseOverlay(this, store);
-        pauseUi.show(until -> {
+        String here = !watchedPkg.isEmpty() ? watchedPkg : "";
+        pauseUi.show(here, here.isEmpty() ? "" : appName(here), (until, only) -> {
             store.pausedUntil = until;
+            store.pausedPkg = only;
+            com.eyeguard.app.data.Cloud.event(this, only.isEmpty() ? "used_pause_all" : "used_pause_app");
             store.save();
             long now = SystemClock.elapsedRealtime();
             if (state != NONE) endBlock(now);
@@ -1150,7 +1163,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
             if (timeRules != null) timeRules.hide();
             status = "";
             updateCamera();
-            android.widget.Toast.makeText(this, com.eyeguard.app.L.f("Paused until %s", untilText(until)), android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, only.isEmpty() ? com.eyeguard.app.L.f("Paused until %s", untilText(until))
+                    : com.eyeguard.app.L.f("Paused in %1$s until %2$s", appName(only), untilText(until)), android.widget.Toast.LENGTH_LONG).show();
         });
     }
 

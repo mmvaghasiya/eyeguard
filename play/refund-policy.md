@@ -1,16 +1,16 @@
 # Eye Safe Kids – Pricing, Cancellation and Refund Policy
 
-_Last updated: 13 December 2026_
+_Last updated: 16 December 2026_
 
 ## Prices
 Every phone gets a free trial first (currently 30 days). After that, one plan covers one phone:
 
 | Plan | Price (incl. taxes) |
 |---|---|
-| 1 month | ₹25 |
-| 3 months | ₹65 |
-| 6 months | ₹115 |
-| 1 year | ₹199 |
+| 1 month | ₹10 |
+| 3 months | ₹27 |
+| 6 months | ₹49 |
+| 1 year | ₹89 |
 
 Prices are always shown in the app before you pay.
 

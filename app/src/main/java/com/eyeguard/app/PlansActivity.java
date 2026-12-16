@@ -36,7 +36,7 @@ public final class PlansActivity extends Activity {
         if (a != null && a.length() > 0) return a;
         a = new JSONArray();
         String[] ids = {"m1", "m3", "m6", "m12"};
-        int[] months = {1, 3, 6, 12}, rupees = {25, 65, 115, 199};
+        int[] months = {1, 3, 6, 12}, rupees = {10, 27, 49, 89};
         try {
             for (int i = 0; i < 4; i++) {
                 JSONObject o = new JSONObject();

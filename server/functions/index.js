@@ -112,6 +112,7 @@ async function status(req, body) {
   }
   await dev.ref.update(upd);
   Object.assign(dev, upd);
+  await saveEventsAndErrors(dev, body, today);
 
   await maybeRewardReferral(cfg, dev);
   return await reply(cfg, dev);
@@ -132,6 +133,34 @@ async function reply(cfg, dev) {
     minVersion: cfg.minVersion || 0,
     serverTime: Date.now(),
   };
+}
+
+/** Setup steps / feature use (counted per day) and the app's error reports (for the admin panel). */
+async function saveEventsAndErrors(dev, body, today) {
+  const ev = Array.isArray(body.events) ? body.events.slice(0, 100) : [];
+  const counts = {};
+  for (const e of ev) {
+    const n = String(e).replace(/[^A-Za-z0-9_]/g, '').slice(0, 60);
+    if (n) counts[n] = (counts[n] || 0) + 1;
+  }
+  if (Object.keys(counts).length) {
+    const inc = {};
+    for (const [k, v] of Object.entries(counts)) inc['ev.' + k] = FV.increment(v);
+    await db.doc('daily/' + today).set({ day: today }, { merge: true });
+    await db.doc('daily/' + today).update(inc);
+  }
+  const errs = Array.isArray(body.errors) ? body.errors.slice(0, 10) : [];
+  for (const e of errs) {
+    const stack = String(e.s || '').slice(0, 3000);
+    const where = String(e.w || '').slice(0, 100);
+    const first = (stack.split('\n')[0] || '').slice(0, 200);
+    await db.collection('errors').add({
+      did: dev.id, model: dev.model || '', sdk: dev.sdk || 0, edition: dev.edition || '',
+      version: String(e.v || '').slice(0, 20), where, first, stack,
+      sig: crypto.createHash('sha1').update(where + '|' + first).digest('hex').slice(0, 16),
+      at: Number(e.t) || Date.now(), received: Date.now(), issue: 0,
+    });
+  }
 }
 
 function sanitizeState(s) {
@@ -474,6 +503,26 @@ async function adminApi(req, path, body) {
   if (path === 'admin/referrals') {
     const snap = await db.collection('referrals').orderBy('at', 'desc').limit(200).get();
     return { list: snap.docs.map(p => p.data()) };
+  }
+  if (path === 'admin/funnel') {
+    const days = Math.max(1, Math.min(90, Number(body.days) || 30));
+    const from = L.dayKey(now - days * L.DAY);
+    const snap = await db.collection('daily').where('day', '>=', from).get();
+    const total = {};
+    snap.forEach(d => { for (const [k, v] of Object.entries(d.data().ev || {})) total[k] = (total[k] || 0) + v; });
+    const installs = (await db.collection('devices').where('created', '>', now - days * L.DAY).count().get()).data().count;
+    return { days, installs, events: total };
+  }
+  if (path === 'admin/errors') {
+    const snap = await db.collection('errors').orderBy('received', 'desc').limit(200).get();
+    const groups = {};
+    snap.forEach(d => {
+      const e = d.data();
+      const g = groups[e.sig] || (groups[e.sig] = { sig: e.sig, where: e.where, first: e.first, stack: e.stack, count: 0, phones: new Set(), versions: new Set(), last: 0, models: new Set() });
+      g.count++; g.phones.add(e.did); g.versions.add(e.version); g.models.add(e.model); g.last = Math.max(g.last, e.received);
+    });
+    return { list: Object.values(groups).map(g => Object.assign(g, { phones: g.phones.size, versions: [...g.versions], models: [...g.models].slice(0, 5) }))
+      .sort((a, b) => b.last - a.last) };
   }
   if (path === 'admin/config') {
     if (body.set) {

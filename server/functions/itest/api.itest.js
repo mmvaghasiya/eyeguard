@@ -98,7 +98,7 @@ test('Razorpay: verified payment adds the months once', async () => {
   const before = await call('status', p);
   assert.equal(before.licence.active, false);
   const orderId = 'order_' + rnd();
-  await db.doc('orders/' + orderId).set({ did: p.did, plan: 'm3', rupees: 65, at: Date.now(), status: 'created' });
+  await db.doc('orders/' + orderId).set({ did: p.did, plan: 'm3', rupees: 27, at: Date.now(), status: 'created' });
   const payId = 'pay_' + rnd();
   const sig = crypto.createHmac('sha256', 'localsecret').update(orderId + '|' + payId).digest('hex');
   const bad = await call('rzp/verify', { razorpay_order_id: orderId, razorpay_payment_id: payId, razorpay_signature: 'f'.repeat(64) });
@@ -143,4 +143,22 @@ test('admin: only the admin email gets in', async () => {
   assert.equal((await call('admin/referrals', {}, H)).status, 200);
   const none = await call('admin/stats', {});
   assert.equal(none.status, 401);
+});
+
+test('setup steps and error reports reach the admin panel', async () => {
+  const p = phone();
+  await call('status', Object.assign({}, p, { events: ['setup_welcome', 'setup_questions', 'protection_on'],
+    errors: [{ t: Date.now(), w: 'camera', s: 'java.lang.IllegalStateException: boom\n  at x.y(Z.java:1)', v: '3.170' }] }));
+  const real = await admin.auth().getUserByEmail('mmvaghasiya@gmail.com').catch(() => null) || await admin.auth().createUser({ email: 'mmvaghasiya@gmail.com', emailVerified: true });
+  const ct = await admin.auth().createCustomToken(real.uid);
+  const tok = (await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=x',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: ct, returnSecureToken: true }) })).json()).idToken;
+  const H = { Authorization: 'Bearer ' + tok };
+  const f = await call('admin/funnel', { days: 7 }, H);
+  assert.equal(f.status, 200, f.error);
+  assert.ok(f.events.setup_welcome >= 1);
+  assert.ok(f.events.protection_on >= 1);
+  const e = await call('admin/errors', {}, H);
+  assert.equal(e.status, 200, e.error);
+  assert.ok(e.list.some(g => g.where === 'camera' && g.first.includes('boom')));
 });

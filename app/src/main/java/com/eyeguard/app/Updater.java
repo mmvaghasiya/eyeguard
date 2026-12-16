@@ -63,6 +63,67 @@ public final class Updater {
         checkNow(c, null);
     }
 
+    // ------------------------------------------------------------------ "update available" for both editions
+    /** Reads the newest version number (no download) and remembers it. Call on a background thread. */
+    public static void refreshLatest(Context c) {
+        try {
+            JSONObject v = new JSONObject(new String(get(BASE + "version.json"), "UTF-8"));
+            long remote = v.getLong("versionCode");
+            SharedPreferences sp = c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
+            if (remote != sp.getLong("latestCode", 0))
+                sp.edit().putLong("latestCode", remote).putString("latestName", v.optString("versionName"))
+                        .putLong("latestSeenAt", System.currentTimeMillis()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Is a newer version out? In the Play edition only after a day, because Google reviews each version
+     * before phones can get it from the Play Store.
+     */
+    public static boolean updateAvailable(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
+        long latest = sp.getLong("latestCode", 0);
+        if (latest <= installedVersion(c)) return false;
+        return enabled(c) || System.currentTimeMillis() - sp.getLong("latestSeenAt", 0) > 24 * 3600_000L;
+    }
+
+    public static String latestName(Context c) {
+        return c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE).getString("latestName", "");
+    }
+
+    /** Opens the update: installs it (APK edition) or opens the Play Store page. */
+    public static void openUpdate(android.app.Activity a, Done done) {
+        if (enabled(a)) { checkNow(a, done); return; }
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + a.getPackageName())));
+        } catch (Exception e) {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + a.getPackageName())));
+        }
+    }
+
+    /** A reminder notification at most every 12 hours while an update is waiting. */
+    public static void remind(Context c) {
+        if (!updateAvailable(c)) return;
+        SharedPreferences sp = c.getSharedPreferences("eyeguard", Context.MODE_PRIVATE);
+        if (System.currentTimeMillis() - sp.getLong("updateRemindAt", 0) < 12 * 3600_000L) return;
+        sp.edit().putLong("updateRemindAt", System.currentTimeMillis()).apply();
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26)
+                nm.createNotificationChannel(new android.app.NotificationChannel("update", "App updates", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            Intent open = enabled(c) ? new Intent(c, MainActivity.class).putExtra("update", true)
+                    : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + c.getPackageName()));
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent pi = PendingIntent.getActivity(c, 12, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(c, "update") : new android.app.Notification.Builder(c);
+            b.setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle(L.t("Update available"))
+                    .setContentText(L.f("Eye Safe Kids %s fixes problems and adds features. Tap to update.", latestName(c)))
+                    .setContentIntent(pi).setAutoCancel(true);
+            nm.notify(13, b.build());
+        } catch (Exception ignored) {}
+    }
+
     public interface Done { void done(String message); }
 
     public static void checkNow(final Context ctx, final Done done) {

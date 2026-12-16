@@ -24,10 +24,10 @@ public final class License {
     }
 
     public static final Plan[] PLANS = {
-            new Plan("m1", "1 month", 1, "₹25", "₹25 / month"),
-            new Plan("m3", "3 months", 3, "₹65", "₹22 / month"),
-            new Plan("m6", "6 months", 6, "₹115", "₹19 / month"),
-            new Plan("m12", "1 year", 12, "₹199", "₹17 / month · best value"),
+            new Plan("m1", "1 month", 1, "₹10", "₹10 / month"),
+            new Plan("m3", "3 months", 3, "₹27", "₹9 / month"),
+            new Plan("m6", "6 months", 6, "₹49", "₹8 / month"),
+            new Plan("m12", "1 year", 12, "₹89", "₹7 / month · best value"),
     };
 
     private License() {}

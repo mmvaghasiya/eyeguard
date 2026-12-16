@@ -47,6 +47,26 @@ public final class AppsActivity extends Activity {
     static final String[] DATING = {"com.tinder", "com.bumble.app", "co.hinge.app", "com.aisle.app", "com.trulymadly.android.app",
             "com.okcupid.okcupid", "com.happn.app", "com.badoo.mobile", "com.taimi.android", "com.grindrapp.android"};
     static final String[] DATING_WORDS = {"dating", "tinder", "bumble", "hinge"};
+    static final String[] PHOTOS = {"com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery",
+            "com.coloros.gallery3d", "com.oneplus.gallery", "com.vivo.gallery", "com.android.gallery3d"};
+    static final String[] PHOTOS_WORDS = {"gallery", "photos"};
+
+    /** Locks every installed app of a group (used by the setup questions). Returns how many. */
+    static int lockGroup(android.content.Context c, Store st, String[] pkgs, String[] words) {
+        int n = 0;
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        java.util.Set<String> want = new java.util.HashSet<>(java.util.Arrays.asList(pkgs));
+        for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(
+                new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)) {
+            String pkg = r.activityInfo.packageName;
+            if (pkg.equals(c.getPackageName())) continue;
+            String label = String.valueOf(r.loadLabel(pm)).toLowerCase(java.util.Locale.ROOT);
+            boolean hit = want.contains(pkg);
+            for (String w : words) if (label.contains(w)) hit = true;
+            if (hit && st.lockedApps.add(pkg)) n++;
+        }
+        return n;
+    }
     static final String[] SYSTEM = {"com.android.settings", "com.android.vending", "com.sec.android.app.samsungapps", "com.google.android.packageinstaller"};
 
     @Override

@@ -51,6 +51,20 @@ public final class ErrorLog {
         } catch (Throwable ignored) {}
     }
 
+    /** Entries newer than {@code after} (oldest first, at most {@code max}), for the error report to the server. */
+    public static synchronized JSONArray since(long after, int max) {
+        JSONArray out = new JSONArray();
+        if (app == null) return out;
+        try {
+            JSONArray a = new JSONArray(sp().getString("log", "[]"));
+            for (int i = 0; i < a.length() && out.length() < max; i++) {
+                JSONObject o = a.getJSONObject(i);
+                if (o.optLong("t") > after) out.put(o);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
     /** Newest first, as text for a problem report. */
     public static synchronized String text(int max) {
         if (app == null) return "";

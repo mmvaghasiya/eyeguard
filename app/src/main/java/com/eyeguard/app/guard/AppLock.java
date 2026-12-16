@@ -67,6 +67,9 @@ final class AppLock {
         return recheckPkg != null && SystemClock.elapsedRealtime() < recheckUntil;
     }
 
+    /** Is this person allowed to keep the face-only app that is open now? */
+    boolean allowedNow(com.eyeguard.app.data.Person p) { return st.canOpen(recheckPkg, p); }
+
     boolean rechecking() { return view == null && recheckPkg != null && SystemClock.elapsedRealtime() < recheckUntil; }
 
     /** During a face-only check: what the camera saw in one picture. */
@@ -126,7 +129,7 @@ final class AppLock {
     /** A face was recognised while the lock screen is up. */
     void faceSeen(Person p) {
         if (view == null || p == null) return;
-        if (p.parent && shownMode != Store.LOCK_PIN) {
+        if (st.canOpen(shownPkg, p) && shownMode != Store.LOCK_PIN) {
             LockLog.add(c, shownPkg, shownName, p.name, LockLog.PARENT_FACE);
             open();
         } else if (!whoLogged) {

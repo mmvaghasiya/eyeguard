@@ -55,7 +55,7 @@
   <header><h1>👁 Eye Safe Kids · Admin</h1><span class="who" id="who"></span><button class="b s" id="signout">Sign out</button></header>
   <nav id="tabs">
     <button data-t="overview" class="on">Overview</button><button data-t="phones">Phones</button>
-    <button data-t="payments">Payments</button><button data-t="referrals">Referrals</button><button data-t="settings">Plans &amp; settings</button>
+    <button data-t="payments">Payments</button><button data-t="referrals">Referrals</button><button data-t="health">Setup &amp; errors</button><button data-t="settings">Plans &amp; settings</button>
   </nav>
   <main id="main"><p class="muted">Loading…</p></main>
 </div>
@@ -92,7 +92,7 @@ $('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; docume
 
 async function show(t) {
   tab = t; $('#main').innerHTML = '<p class="muted">Loading…</p>';
-  ({ overview, phones, payments, referrals, settings })[t]();
+  ({ overview, phones, payments, referrals, settings, health })[t]();
 }
 
 async function overview() {
@@ -173,6 +173,31 @@ async function referrals() {
     <table><tr><th>Date</th><th>Code</th><th>From</th><th>To</th><th>Days each</th></tr>
     ${r.list.map(x => `<tr><td>${date(x.at)}</td><td>${esc(x.code)}</td><td class="click" data-id="${esc(x.from)}">${esc(String(x.from).slice(0, 8))}…</td><td class="click" data-id="${esc(x.to)}">${esc(String(x.to).slice(0, 8))}…</td><td class="num">${esc(x.days)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No referrals yet</td></tr>'}</table>`;
   document.querySelectorAll('td.click').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => phone(td.dataset.id); });
+}
+
+const STEP_NAMES = { setup_language: 'Chose language', setup_welcome: 'Saw welcome', setup_questions: 'Quick questions', setup_consent: 'Parent consent',
+  setup_perm0: 'Camera allowed', setup_perm1: 'Draw over apps allowed', setup_perm2: 'Usage access allowed', setup_perm3: 'Notifications',
+  setup_pin: 'Parent PIN step', setup_child: 'Add child step', setup_done: 'Reached the last step', protection_on: 'Protection turned on' };
+
+async function health(days = 30) {
+  const [f, e] = await Promise.all([api('admin/funnel', { days }), api('admin/errors')]);
+  const order = ['setup_welcome', 'setup_questions', 'setup_consent', 'setup_perm0', 'setup_perm1', 'setup_perm2', 'setup_pin', 'setup_child', 'setup_done', 'protection_on'];
+  const max = Math.max(1, f.installs, ...order.map(k => f.events[k] || 0));
+  const row = (label, n) => `<tr><td>${esc(label)}</td><td class="num">${n}</td><td style="width:50%"><div style="background:var(--pri);height:12px;border-radius:6px;width:${Math.round(n / max * 100)}%"></div></td><td class="num muted">${f.installs ? Math.round(n / f.installs * 100) + '%' : ''}</td></tr>`;
+  const other = Object.entries(f.events).filter(([k]) => !order.includes(k)).sort((a, b) => b[1] - a[1]);
+  $('#main').innerHTML = `
+    <div class="row"><b>Setup funnel</b> <span class="muted">· last</span>
+      <select id="days">${[7, 30, 90].map(d => `<option ${d === days ? 'selected' : ''}>${d}</option>`).join('')}</select><span class="muted">days · where new users stop</span></div>
+    <table>${row('Installed (first check-in)', f.installs)}${order.map(k => row(STEP_NAMES[k] || k, f.events[k] || 0)).join('')}</table>
+    ${other.length ? `<div class="card"><b>Features used</b><table>${other.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td></tr>`).join('')}</table></div>` : ''}
+    <div class="card"><b>Errors from phones</b> <span class="muted">· grouped; the 6-hourly check also opens a GitHub issue for each and fixes them</span>
+      <table><tr><th>Where</th><th>Error</th><th>Times</th><th>Phones</th><th class="hide-sm">Versions</th><th>Last</th></tr>
+      ${e.list.map(g => `<tr class="click" data-sig="${esc(g.sig)}"><td>${esc(g.where)}</td><td>${esc(g.first)}</td><td class="num">${g.count}</td><td class="num">${g.phones}</td><td class="hide-sm">${esc(g.versions.join(', '))}</td><td>${ago(g.last)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No errors reported 🎉</td></tr>'}</table></div>`;
+  $('#days').onchange = () => health(Number($('#days').value));
+  document.querySelectorAll('tr[data-sig]').forEach(tr => tr.onclick = () => {
+    const g = e.list.find(x => x.sig === tr.dataset.sig);
+    alert(g.where + '\n\n' + g.stack + '\n\nPhones: ' + g.models.join(', '));
+  });
 }
 
 async function settings(set) {

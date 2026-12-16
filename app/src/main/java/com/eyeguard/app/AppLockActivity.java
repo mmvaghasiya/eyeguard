@@ -2,6 +2,7 @@ package com.eyeguard.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.widget.Toast;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.format.DateFormat;
@@ -112,7 +113,7 @@ public final class AppLockActivity extends Activity {
                 if (icon != null) iv.setImageDrawable(icon);
                 iv.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
                 final String p = pkg, n = name;
-                Ui.row(this, ea, iv, name, modeLabel(st.lockModeFor(pkg)), null, v -> pickMode(p, n));
+                Ui.row(this, ea, iv, name, modeLabel(st.lockModeFor(pkg)) + whoLabel(pkg), null, v -> pickMode(p, n));
             }
         }
         Ui.note(this, body, "An unlocked app stays open until the phone is locked, or until it has been left for more than 3 minutes "
@@ -148,6 +149,15 @@ public final class AppLockActivity extends Activity {
         }
     }
 
+    private String whoLabel(String pkg) {
+        if (st.lockModeFor(pkg) == Store.LOCK_PIN) return "";
+        java.util.Set<String> who = st.lockWho.get(pkg);
+        if (who == null || who.isEmpty()) return "";
+        StringBuilder b = new StringBuilder();
+        for (Person p : st.people) if (who.contains(p.id)) b.append(b.length() == 0 ? "" : ", ").append(p.name);
+        return b.length() == 0 ? "" : " · " + b;
+    }
+
     private static String modeLabel(int m) {
         return m == Store.LOCK_FACE_ONLY ? L.t("🔐 My face only") : m == Store.LOCK_FACE_OR_PIN ? L.t("🙂 Face or PIN") : L.t("🔢 PIN");
     }
@@ -160,9 +170,37 @@ public final class AppLockActivity extends Activity {
             if (i != Store.LOCK_PIN && parentsWithFace() == 0) {
                 new AlertDialog.Builder(this).setMessage(L.t("Add your face first: tap 'Add a parent's face', then scan your face."))
                         .setPositiveButton(L.t("Add now"), (d2, w) -> addParent()).setNegativeButton(L.t("Later"), null).show();
+            } else if (i != Store.LOCK_PIN) {
+                pickWho(pkg, name);
             }
             build();
         }).setNegativeButton(L.t("Cancel"), null).show();
+    }
+
+    /** Which saved faces may open this app (bank, dating, private apps). Default: every parent. */
+    private void pickWho(String pkg, String name) {
+        java.util.List<Person> withFace = new java.util.ArrayList<>();
+        for (Person p : st.people) if (!p.faces.isEmpty()) withFace.add(p);
+        if (withFace.size() < 2) return;   // only one face: nothing to choose
+        String[] names = new String[withFace.size()];
+        boolean[] on = new boolean[withFace.size()];
+        java.util.Set<String> cur = st.lockWho.get(pkg);
+        for (int k = 0; k < names.length; k++) {
+            Person p = withFace.get(k);
+            names[k] = p.name + (p.parent ? " · " + L.t("parent") : "");
+            on[k] = cur == null || cur.isEmpty() ? p.parent : cur.contains(p.id);
+        }
+        new AlertDialog.Builder(this).setTitle(L.f("Who can open %s?", name))
+                .setMultiChoiceItems(names, on, (d, w, checked) -> on[w] = checked)
+                .setPositiveButton(L.t("Save"), (d, w) -> {
+                    java.util.Set<String> set = new java.util.LinkedHashSet<>();
+                    for (int k = 0; k < on.length; k++) if (on[k]) set.add(withFace.get(k).id);
+                    if (set.isEmpty()) { Toast.makeText(this, L.t("Choose at least one person"), Toast.LENGTH_SHORT).show(); return; }
+                    st.lockWho.put(pkg, set);
+                    st.save();
+                    build();
+                })
+                .setNegativeButton(L.t("Cancel"), null).show();
     }
 
     private void addParent() {

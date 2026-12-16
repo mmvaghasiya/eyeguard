@@ -52,6 +52,22 @@ public final class SettingsActivity extends Activity {
                 android.text.format.DateFormat.is24HourFormat(this)).show();
     }
 
+    private void openFindHub() {
+        try {
+            android.content.Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.apps.adm");
+            if (i != null) { startActivity(i); return; }
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("market://details?id=com.google.android.apps.adm")));
+        } catch (Exception e) {
+            HelpActivity.openUrl(this, "https://www.google.com/android/find");
+        }
+    }
+
+    private void openSecurity() {
+        try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)); }
+        catch (Exception e) { startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS)); }
+    }
+
     private void build() {
         LinearLayout body = Ui.screen(this, "Settings", "Only parents can see this page.", true);
 
@@ -136,6 +152,14 @@ public final class SettingsActivity extends Activity {
                         : com.eyeguard.app.data.Cloud.isParentPhone(this) ? L.t("Manage your children's phones")
                         : L.t("Control your child's phone from your phone"), null,
                 v -> startActivity(new Intent(this, FamilyActivity.class)));
+        Ui.section(this, body, "Lost or stolen phone");
+        LinearLayout lost = Ui.card(this, body);
+        Ui.row(this, lost, Ui.icon(this, "📍", Ui.BLUE_SOFT, 44), "Find, lock or erase this phone",
+                L.t("Google Find Hub: see it on a map, ring it, lock it, even when it's off on newer phones"), null, v -> openFindHub());
+        Ui.divider(this, lost);
+        Ui.row(this, lost, Ui.icon(this, "🛡️", Ui.PURPLE_SOFT, 44), "Theft protection and power-off PIN",
+                L.t("Settings → Security & privacy → Theft protection (Samsung: Lost device protection, 'Lock network and security'). Turn on all of them."),
+                null, v -> openSecurity());
         Ui.section(this, body, "Language");
         LinearLayout lg = Ui.card(this, body);
         String cur = L.chosen(this);
@@ -244,11 +268,19 @@ public final class SettingsActivity extends Activity {
 
         Ui.section(this, body, "Updates");
         LinearLayout up = Ui.card(this, body);
-        final TextView msg = Ui.note(this, up, L.f("Version %s", Updater.installedName(this)) + ". " + L.t("New versions download and install by themselves.")
+        final TextView msg = Ui.note(this, up, L.f("Version %s", Updater.installedName(this)) + ". "
+                + (Updater.enabled(this) ? L.t("New versions download and install by themselves.") : L.t("Updates come from the Play Store."))
                 + (Updater.lastMessage.isEmpty() ? "" : "\n" + Updater.lastMessage));
         Ui.button(this, up, "Check for updates now", false, v -> {
             msg.setText(L.t("Checking…"));
-            Updater.checkNow(this, m -> runOnUiThread(() -> msg.setText(m)));
+            if (Updater.enabled(this)) Updater.checkNow(this, m -> runOnUiThread(() -> msg.setText(m)));
+            else new Thread(() -> {
+                Updater.refreshLatest(this);
+                runOnUiThread(() -> {
+                    if (Updater.updateAvailable(this)) Updater.openUpdate(this, null);
+                    else msg.setText(L.f("Eye Safe Kids is up to date (version %s).", Updater.installedName(this)));
+                });
+            }, "latest").start();
         });
 
         }

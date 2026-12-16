@@ -106,9 +106,27 @@ public final class Ui {
 
     /** Small grey heading above a group of cards. */
     public static TextView section(Context c, ViewGroup parent, String s) {
-        TextView t = text(c, parent, s.toUpperCase(Locale.US), 12.5f, MUTED, true);
+        final String info = Info.TEXT.get(s);
+        if (info == null || parent == null) {
+            TextView t = text(c, parent, s.toUpperCase(Locale.US), 12.5f, MUTED, true);
+            t.setLetterSpacing(0.08f);
+            t.setPadding(dp(c, 6), dp(c, 10), 0, dp(c, 8));
+            return t;
+        }
+        // title with an ⓘ that explains what the section is for
+        android.widget.LinearLayout row = new android.widget.LinearLayout(c);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        parent.addView(row);
+        TextView t = text(c, row, L.t(s).toUpperCase(), 12.5f, MUTED, true);
         t.setLetterSpacing(0.08f);
         t.setPadding(dp(c, 6), dp(c, 10), 0, dp(c, 8));
+        TextView i = text(c, row, "ⓘ", 17, PRIMARY, true);
+        i.setPadding(dp(c, 10), dp(c, 6), dp(c, 10), dp(c, 4));
+        i.setContentDescription(L.t("What is this?"));
+        View.OnClickListener show = v -> new android.app.AlertDialog.Builder(c).setTitle(L.t(s)).setMessage(L.t(info))
+                .setPositiveButton(L.t("OK"), null).show();
+        i.setOnClickListener(show);
+        t.setOnClickListener(show);
         return t;
     }
 

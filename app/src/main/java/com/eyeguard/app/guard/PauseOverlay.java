@@ -25,7 +25,8 @@ import java.util.Calendar;
  * so a child can't use it. Eye warnings, bedtime and screen time stop for that time; App Lock stays on.
  */
 final class PauseOverlay {
-    interface Done { void paused(long untilMs); }
+    /** onlyPkg: "" = everything, else pause only while that app is on screen. */
+    interface Done { void paused(long untilMs, String onlyPkg); }
 
     private static final int[] MINUTES = {15, 30, 60, 120, 240};
 
@@ -47,8 +48,15 @@ final class PauseOverlay {
 
     boolean showing() { return view != null; }
 
-    void show(Done done) {
+    private String appPkg = "", appName = "";
+    private boolean onlyApp;
+
+    /** appPkg/appName: the app on screen when the parent asked (offered as "only this app"), or "". */
+    void show(String appPkg, String appName, Done done) {
         if (view != null || !st.hasPin()) return;
+        this.appPkg = appPkg == null ? "" : appPkg;
+        this.appName = appName == null ? "" : appName;
+        onlyApp = !this.appPkg.isEmpty();
         pin.setLength(0);
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -93,7 +101,7 @@ final class PauseOverlay {
         body.removeAllViews();
         text("⏸️", 48, Color.WHITE, false);
         text(L.t("Pause protection"), 24, Color.WHITE, true);
-        text(L.t("Enter the parent PIN"), 15, 0xFFB8CCCF, false);
+        text(L.t("Enter the parent PIN, then tap ✓"), 15, 0xFFB8CCCF, false);
         dots = text("", 30, Color.WHITE, true);
         dots.setLetterSpacing(0.4f);
         msg = text("", 14, 0xFFFFB4A8, false);
@@ -136,8 +144,7 @@ final class PauseOverlay {
         else if (pin.length() < 8) pin.append(k);
         StringBuilder d = new StringBuilder();
         for (int i = 0; i < pin.length(); i++) d.append('•');
-        dots.setText(d);
-        if (pin.length() >= 4 && st.checkPin(pin.toString())) check(done, false);
+        dots.setText(d);   // the parent confirms with ✓
     }
 
     private void check(Done done, boolean pressedOk) {
@@ -160,7 +167,17 @@ final class PauseOverlay {
         body.removeAllViews();
         text("⏸️", 48, Color.WHITE, false);
         text(L.t("Pause for how long?"), 24, Color.WHITE, true);
-        text(L.t("Warnings, bedtime and screen time stop. App Lock stays on."), 14, 0xFFB8CCCF, false);
+        if (!appPkg.isEmpty()) {
+            // what to pause: just this app (default) or everything
+            LinearLayout seg = new LinearLayout(c);
+            seg.setGravity(Gravity.CENTER);
+            seg.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 4));
+            body.addView(seg);
+            segButton(seg, L.f("Only %s", appName), onlyApp, () -> { onlyApp = true; timeStep(done); });
+            segButton(seg, L.t("Everything"), !onlyApp, () -> { onlyApp = false; timeStep(done); });
+        }
+        text(onlyApp ? L.f("Warnings stop in %s only. Other apps stay protected.", appName)
+                : L.t("Warnings, bedtime and screen time stop. App Lock stays on."), 14, 0xFFB8CCCF, false);
         for (int m : MINUTES) {
             String label = m < 60 ? L.f("%d minutes", m) : m == 60 ? L.t("1 hour") : L.f("%d hours", m / 60);
             button(label, () -> finish(done, System.currentTimeMillis() + m * 60_000L));
@@ -172,8 +189,25 @@ final class PauseOverlay {
     }
 
     private void finish(Done done, long until) {
+        String only = onlyApp ? appPkg : "";
         hide();
-        done.paused(until);
+        done.paused(until, only);
+    }
+
+    private void segButton(LinearLayout row, String s, boolean on, Runnable r) {
+        TextView b = new TextView(c);
+        b.setText(s);
+        b.setTextSize(15);
+        b.setTextColor(on ? Color.WHITE : 0xFFB8CCCF);
+        b.setGravity(Gravity.CENTER);
+        b.setTypeface(on ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        int p = Ui.dp(c, 10);
+        b.setPadding(p + p, p, p + p, p);
+        b.setBackground(Ui.round(on ? Ui.PRIMARY : 0x22FFFFFF, Ui.dp(c, 20)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMargins(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
+        b.setOnClickListener(v -> r.run());
+        row.addView(b, lp);
     }
 
     /** 6 am tomorrow (or today, if it is before 6 am now). */
