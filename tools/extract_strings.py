@@ -9,11 +9,27 @@ def jdecode(p):
     r = re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), body)
     r = r.replace('\\n', '\n').replace('\\t', '\t').replace('\\"', '"').replace("\\'", "'").replace('\\\\', '\\')
     return r.encode('utf-16', 'surrogatepass').decode('utf-16')
+def strip_comments(src):
+    # removes // and /* */ comments but never inside a string or char literal
+    out, i, n = [], 0, len(src)
+    while i < n:
+        c = src[i]
+        if c in '"\'':
+            j = i + 1
+            while j < n and src[j] != c:
+                j += 2 if src[j] == '\\' else 1
+            out.append(src[i:j + 1]); i = j + 1
+        elif src.startswith('//', i):
+            j = src.find('\n', i); i = n if j < 0 else j
+        elif src.startswith('/*', i):
+            j = src.find('*/', i + 2); i = n if j < 0 else j + 2; out.append(' ')
+        else:
+            out.append(c); i += 1
+    return ''.join(out)
 out = {}
 for f in files:
     src = open(f, encoding='utf-8').read()
-    src = re.sub(r'//[^\n]*', '', src)
-    src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+    src = strip_comments(src)
     src = re.sub(r'@[\w.]+\("[^"]*"\)', '', src)   # annotations such as @SuppressLint("...")
     for m in chain.finditer(src):
         parts = re.findall(lit, m.group(0))
@@ -21,7 +37,9 @@ for f in files:
         if not re.search(r'[A-Za-z]{2}', s): continue
         if skip_keys.match(s): continue
         if re.match(r'^(https?:|mailto:|package:|com\.|android\.|i18n/|%s$)', s): continue
-        if re.match(r'^[a-z_]+(\.[a-z_]+)+$', s): continue
+        if re.fullmatch(r'[a-z][A-Za-z0-9_\-:]*', s) or re.fullmatch(r'[\w.+\-]+/[\w.+\-]+', s): continue   # keys, mime types
+        if s.strip().startswith(('market:', 'https:', 'http:')) or s in ('Content-Type', 'POST', 'GET'): continue
+        if re.match(r'^[a-z_]*(\.[a-z_]+)+$', s) or s in ('clockpackage', 'deskclock', 'launcher', 'dialer', 'telecom', 'incallui'): continue
         if s.startswith('select:') or s in ('Eye Safe Kids',): pass
         out[s] = f
 keys = sorted(out)
