@@ -1,0 +1,15 @@
+name: Runner check
+
+# Checks the Ubuntu machine that runs Eye Safe Kids jobs (self-hosted runner, label "eyesafekids").
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: [self-hosted, eyesafekids]
+    steps:
+      - run: |
+          echo "machine: $(uname -a)"
+          echo "cpus: $(nproc)  memory: $(free -h | awk '/Mem/{print $2}')  disk free: $(df -h . | awk 'NR==2{print $4}')"
+          for t in git curl unzip python3 java node npm docker; do printf '%-8s ' $t; (command -v $t >/dev/null && ($t --version 2>&1 | head -1)) || echo "missing"; done
+          python3 -c "import venv; print('python venv ok')" || true
