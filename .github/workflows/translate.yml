@@ -27,14 +27,7 @@ jobs:
       - name: Translate
         run: |
           mkdir -p app/src/main/assets/i18n
-          while read -r APP NLLB; do
-            [ -z "$APP" ] && continue
-            echo "::group::$APP"
-            F=app/src/main/assets/i18n/$APP.json
-            [ -f "$F" ] && cp "$F" "$APP.json"
-            python tools/translate_nllb.py "$APP" "$NLLB" strings_en.json "$APP.json" && cp "$APP.json" "$F"
-            echo "::endgroup::"
-          done < tools/languages.txt
+          python tools/translate_nllb.py --all tools/languages.txt strings_en.json
       - name: Commit language files
         run: |
           git config user.name "translate-bot"

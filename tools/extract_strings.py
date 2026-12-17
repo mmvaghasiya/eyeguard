@@ -14,6 +14,7 @@ for f in files:
     src = open(f, encoding='utf-8').read()
     src = re.sub(r'//[^\n]*', '', src)
     src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+    src = re.sub(r'@[\w.]+\("[^"]*"\)', '', src)   # annotations such as @SuppressLint("...")
     for m in chain.finditer(src):
         parts = re.findall(lit, m.group(0))
         s = ''.join(jdecode(p) for p in parts)
