@@ -40,22 +40,36 @@ function addMonths(ms, months) {
   return d.getTime();
 }
 
+/** Free days given while payments were still off (referrals, gifts): they are added to the trial,
+ *  so they are not used up during the free launch period. */
+function savedDays(dev) {
+  return Math.max(0, Number((dev && dev.bonusDays) || 0)) + Math.max(0, Number((dev && dev.adminDays) || 0));
+}
+
 /** When this phone's free trial ends (0 while payments are off: nothing is counted yet). */
-function trialEnd(cfg, firstUse) {
+function trialEnd(cfg, firstUse, dev) {
   if (!cfg.paymentsLive) return 0;
   const start = Math.max(firstUse || Date.now(), cfg.launchAt || 0);
-  return start + cfg.trialDays * DAY;
+  return start + (cfg.trialDays + savedDays(dev)) * DAY;
 }
 
 /** The furthest date this phone may use the app until. */
 function entitledUntil(cfg, dev, firstUse) {
-  return Math.max(trialEnd(cfg, firstUse), dev.paidUntil || 0, dev.bonusUntil || 0, dev.adminUntil || 0);
+  return Math.max(trialEnd(cfg, firstUse, dev), dev.paidUntil || 0, dev.bonusUntil || 0, dev.adminUntil || 0);
+}
+
+/** Firestore fields that give `days` free days: kept as a count while payments are off, a date after. */
+function giveDays(cfg, dev, firstUse, days, kind, now = Date.now()) {
+  days = Math.round(Number(days) || 0);
+  if (days <= 0 || days > 3650) return {};
+  if (!cfg.paymentsLive) return { [kind + 'Days']: Math.max(0, Number(dev[kind + 'Days'] || 0)) + days };
+  return { [kind + 'Until']: extendBonus(cfg, dev, firstUse, days, now) };
 }
 
 /** Licence as the app sees it. */
 function licence(cfg, dev, firstUse, now = Date.now()) {
   const until = entitledUntil(cfg, dev, firstUse);
-  const tEnd = trialEnd(cfg, firstUse);
+  const tEnd = trialEnd(cfg, firstUse, dev);
   let kind = 'free';
   if (cfg.paymentsLive) {
     if ((dev.paidUntil || 0) > now) kind = 'paid';
@@ -70,7 +84,7 @@ function licence(cfg, dev, firstUse, now = Date.now()) {
     paymentsLive: !!cfg.paymentsLive,
     until,                                  // ms; app keeps working offline until this + grace
     graceDays: cfg.graceDays,
-    trialDaysLeft: cfg.paymentsLive ? Math.max(0, Math.ceil((tEnd - now) / DAY)) : cfg.trialDays,
+    trialDaysLeft: cfg.paymentsLive ? Math.max(0, Math.ceil((tEnd - now) / DAY)) : cfg.trialDays + savedDays(dev),
     daysLeft: cfg.paymentsLive ? Math.max(0, Math.ceil((until - now) / DAY)) : -1,
     plan: dev.plan || '',
     source: dev.paySource || '',
@@ -115,6 +129,6 @@ function dayKey(ms = Date.now()) {
 }
 
 module.exports = {
-  DAY, DEFAULT_CONFIG, config, plan, addMonths, trialEnd, entitledUntil, licence,
+  DAY, DEFAULT_CONFIG, config, plan, addMonths, trialEnd, entitledUntil, licence, savedDays, giveDays,
   extendBonus, extendPaid, referralProblem, newCode, dayKey,
 };

@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Eye Safe Kids · Payment</title>
 <style>
+  *, *::before, *::after { box-sizing:border-box; }
   body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#f3f7f7; color:#10292c; display:flex; min-height:100vh; align-items:center; justify-content:center; }
   .box { background:#fff; border-radius:20px; padding:30px 26px; max-width:380px; width:calc(100% - 32px); text-align:center; box-shadow:0 6px 30px rgba(16,41,44,.08); }
   .logo { width:64px; height:64px; border-radius:50%; background:#0f8a74; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; margin:0 auto 12px; }
@@ -39,7 +40,7 @@ const back = 'intent://paid#Intent;scheme=eyesafekids;package=com.eyesafekids.ap
 
 function done() {
   document.getElementById('box').innerHTML = '<div class="ok">✓</div><h1>Payment done</h1><p class="muted">Thank you! ' + label +
-    ' has been added to this phone.</p><a class="btn" href="' + back + '">Back to Eye Safe Kids</a>';
+    ' of protection added to this phone.</p><a class="btn" href="' + back + '">Back to Eye Safe Kids</a>';
   setTimeout(() => { location.href = back; }, 1500);
 }
 

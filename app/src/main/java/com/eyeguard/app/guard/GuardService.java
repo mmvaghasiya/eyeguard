@@ -90,7 +90,9 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private boolean lockedThisBlock;
     private Rules lastNearRules;
     private String lastNearWho;
-    private final Map<String, Long> watchMs = new HashMap<>(), lastSeenAt = new HashMap<>();
+    // written by the camera thread, read by the main thread (screen time): must be thread-safe
+    private final Map<String, Long> watchMs = new java.util.concurrent.ConcurrentHashMap<>(),
+            lastSeenAt = new java.util.concurrent.ConcurrentHashMap<>();
 
     // overlay (main thread)
     private View overlay;
@@ -315,7 +317,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         for (String p : onScreen) if (!p.contains("launcher") && !p.equals(getPackageName())) real++;
         multiWindow = real > 1;
         // Home screen in front: no app is open, nothing to protect (in every mode).
-        if (allowed && fg.homeInFront()) return false;
+        if (allowed && (need ? fg.homeInFrontNow() : fg.homeInFront())) return false;
         if (!store.onlyChosenApps) return true;
         if (!allowed) { usageMissing = true; return false; }   // can't tell: stay off
         // Protect whenever a chosen app is anywhere on screen: the eyes are on the same screen even if
@@ -330,9 +332,17 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         return fgPkg;
     }
 
+    private final Map<String, String> appNames = new HashMap<>();
+
+    /** App label, cached (asked about once a second for the status line). */
     private String appName(String pkg) {
-        try { return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); }
-        catch (Exception e) { return pkg; }
+        String n = appNames.get(pkg);
+        if (n != null) return n;
+        try { n = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); }
+        catch (Exception e) { n = pkg; }
+        if (appNames.size() > 200) appNames.clear();
+        appNames.put(pkg, n);
+        return n;
     }
 
     private long nextGap() {

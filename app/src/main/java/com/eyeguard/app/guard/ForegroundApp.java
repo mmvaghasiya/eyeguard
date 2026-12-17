@@ -52,11 +52,13 @@ public final class ForegroundApp {
     public String get() {
         if (usm == null) return current;
         long now = System.currentTimeMillis();
-        // Every 20 s the list is rebuilt from the last 30 minutes of events. Some phones hand events over
-        // late; an app's "stopped" event missed by the quick checks would otherwise leave it "on screen".
-        boolean rebuild = lastQuery == 0 || now - lastRebuild > 20_000L;
-        long from = rebuild ? now - 30 * 60 * 1000L : lastQuery - 2000;
-        if (rebuild) { onScreen.clear(); resumedAt.clear(); pausedSince.clear(); current = ""; currentClass = ""; lastRebuild = now; }
+        // Every 60 s the last 30 minutes of events are read again. Some phones hand events over late; an
+        // app's "stopped" event missed by the quick checks is caught then. What is known is NOT cleared
+        // first: a video watched for an hour has its "opened" event further back than 30 minutes, and
+        // must stay the app in front.
+        boolean rebuild = lastQuery == 0 || now - lastRebuild > 60_000L;
+        long from = lastQuery == 0 ? now - 3 * 3600 * 1000L : rebuild ? now - 30 * 60 * 1000L : lastQuery - 2000;
+        if (rebuild) lastRebuild = now;
         try {
             UsageEvents ev = usm.queryEvents(from, now);
             UsageEvents.Event e = new UsageEvents.Event();
@@ -115,7 +117,13 @@ public final class ForegroundApp {
 
     /** The home screen is in front: no app is open (a home screen always fills the whole screen). */
     public boolean homeInFront() {
-        String cur = get();
+        get();
+        return homeInFrontNow();
+    }
+
+    /** Same, from what the last check found (no new query). */
+    public boolean homeInFrontNow() {
+        String cur = current;
         return !cur.isEmpty() && (homes().contains(cur) || cur.contains("launcher"));
     }
 
@@ -125,7 +133,7 @@ public final class ForegroundApp {
      */
     public java.util.List<String> visible() {
         java.util.ArrayList<String> out = new java.util.ArrayList<>();
-        if (homeInFront()) return out;
+        if (homeInFront()) return out;   // (this also reads the newest events, once)
         if (!current.isEmpty()) out.add(current);
         // A second app counts as on screen only in the split-screen pattern: it is still "resumed" (never
         // paused) and was opened together with the app in front (within a few seconds before it, or after).

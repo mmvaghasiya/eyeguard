@@ -37,8 +37,6 @@ final class PauseOverlay {
     private final StringBuilder pin = new StringBuilder();
     private TextView dots, msg;
     private LinearLayout body;
-    private int wrong;
-    private long lockedUntil;
 
     PauseOverlay(Context c, Store st) {
         this.c = c;
@@ -134,10 +132,6 @@ final class PauseOverlay {
     }
 
     private void key(String k, Done done) {
-        if (SystemClock.elapsedRealtime() < lockedUntil) {
-            msg.setText(L.t("Too many wrong tries. Wait a moment."));
-            return;
-        }
         msg.setText("");
         if (k.equals("⌫")) { if (pin.length() > 0) pin.setLength(pin.length() - 1); }
         else if (k.equals("✓")) { check(done, true); return; }
@@ -148,15 +142,15 @@ final class PauseOverlay {
     }
 
     private void check(Done done, boolean pressedOk) {
-        if (st.checkPin(pin.toString())) {
-            wrong = 0;
+        if (!pressedOk && pin.length() < 8) return;
+        int r = st.tryPin(pin.toString());
+        if (r == 1) {
             pin.setLength(0);
             timeStep(done);
             return;
         }
-        if (pressedOk || pin.length() >= 8) {
-            if (++wrong >= 5) { lockedUntil = SystemClock.elapsedRealtime() + 30_000; wrong = 0; }
-            msg.setText(L.t("Wrong PIN"));
+        {
+            msg.setText(Store.pinRefused(r));
             pin.setLength(0);
             dots.setText("");
         }

@@ -37,6 +37,14 @@ async function getConfig() {
 // ------------------------------------------------------------------ devices
 // Each install makes a random id and a secret token; the server keeps only a hash of the token.
 // hw = hash of Android's per-app device id: stays the same after reinstalling, so the trial is once per phone.
+/** A phone id from a request: refused unless it looks like one (no empty ids, no '/', no '__proto__'). */
+function idOf(v) {
+  const s = String(v || '');
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(s)) throw new HttpError(400, 'Bad id');
+  return s;
+}
+const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+
 async function deviceAuth(req, body, create) {
   const did = String(body.did || '').slice(0, 64), token = String(body.token || '');
   if (!/^[A-Za-z0-9-]{16,64}$/.test(did) || token.length < 20) throw new HttpError(401, 'bad device');
@@ -180,7 +188,8 @@ function sanitizeState(s) {
 async function useReferral(req, body) {
   const cfg = await getConfig();
   const dev = await deviceAuth(req, body, false);
-  const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  if (code.length < 4) throw new HttpError(400, 'Code not found');
   const c = await db.doc('refcodes/' + code).get();
   let owner = null;
   if (c.exists) {
@@ -205,13 +214,13 @@ async function maybeRewardReferral(cfg, dev) {
     const [me, owner] = [await t.get(meRef), await t.get(ownerRef)];
     if (!me.exists || me.data().refRewarded) return;
     const m = me.data();
-    t.update(meRef, { refRewarded: true, bonusUntil: L.extendBonus(cfg, m, m.firstUse || m.created, cfg.referralDays) });
+    t.update(meRef, Object.assign({ refRewarded: true }, L.giveDays(cfg, m, m.firstUse || m.created, cfg.referralDays, 'bonus')));
     if (owner.exists) {
       const o = owner.data();
       const year = Date.now() - 365 * L.DAY;
       const recent = (o.refRewards || []).filter(x => x > year);
       if (recent.length < cfg.referralMaxPerYear)
-        t.update(ownerRef, { bonusUntil: L.extendBonus(cfg, o, o.firstUse || o.created, cfg.referralDays), refRewards: recent.concat(Date.now()) });
+        t.update(ownerRef, Object.assign({ refRewards: recent.concat(Date.now()) }, L.giveDays(cfg, o, o.firstUse || o.created, cfg.referralDays, 'bonus')));
     }
     t.set(db.collection('referrals').doc(), { from: dev.referredBy, to: dev.id, code: m.referredCode || '', at: Date.now(), days: cfg.referralDays });
   });
@@ -280,6 +289,9 @@ async function rzpOrder(req, body) {
   const dev = await deviceAuth(req, body, false);
   const p = L.plan(cfg, String(body.plan || ''));
   if (!p) throw new HttpError(400, 'Unknown plan');
+  // During the free launch period nothing can be bought: paid time would run out while the app is free anyway.
+  if (!cfg.paymentsLive) throw new HttpError(400, 'Eye Safe Kids is free right now. Nothing to pay.');
+  if (!(p.rupees >= 1)) throw new HttpError(400, 'This plan has no price');
   const order = await rzp('/orders', 'POST', {
     amount: Math.round(p.rupees * 100), currency: 'INR', receipt: ('esk_' + dev.id).slice(0, 40),
     notes: { did: dev.id, plan: p.id },
@@ -359,7 +371,8 @@ async function familyCode(req, body) {
 async function familyJoin(req, body) {
   const cfg = await getConfig();
   const dev = await deviceAuth(req, body, false);
-  const code = String(body.code || '').replace(/\D/g, '');
+  const code = String(body.code || '').replace(/\D/g, '').slice(0, 12);
+  if (code.length < 6) throw new HttpError(400, 'Code not found or expired. Make a new one on the parent\'s phone.');
   const c = await db.doc('linkcodes/' + code).get();
   if (!c.exists || c.data().exp < Date.now()) throw new HttpError(400, 'Code not found or expired. Make a new one on the parent\'s phone.');
   const fid = c.data().fid;
@@ -376,10 +389,10 @@ async function familyJoin(req, body) {
 async function familyLeave(req, body) {
   const cfg = await getConfig();
   const dev = await deviceAuth(req, body, false);
-  const target = String(body.child || '');
+  const target = body.child ? idOf(body.child) : '';
   if (dev.role === 'parent' && target) {               // parent removes a child phone
     const f = await db.doc('families/' + dev.familyId).get();
-    if (!f.exists || !(f.data().kids || {})[target]) throw new HttpError(404, 'Not in your family');
+    if (!f.exists || !has(f.data().kids, target)) throw new HttpError(404, 'Not in your family');
     await db.doc('families/' + dev.familyId).update({ ['kids.' + target]: FV.delete() });
     await db.doc('devices/' + target).update({ familyId: FV.delete(), role: FV.delete(), cmds: [] });
     return { ok: true };
@@ -409,15 +422,20 @@ const CMDS = ['setLimit', 'setBedtime', 'addTime', 'noLimitToday', 'bedAllow', '
 async function familyCmd(req, body) {
   const dev = await deviceAuth(req, body, false);
   if (dev.role !== 'parent' || !dev.familyId) throw new HttpError(403, 'Not a parent phone');
-  const child = String(body.child || '');
+  const child = idOf(body.child);
   const f = await db.doc('families/' + dev.familyId).get();
-  if (!f.exists || !(f.data().kids || {})[child]) throw new HttpError(404, 'Not in your family');
-  const cmd = body.cmd || {};
+  if (!f.exists || !has(f.data().kids, child)) throw new HttpError(404, 'Not in your family');
+  const cmd = body.cmd && typeof body.cmd === 'object' ? body.cmd : {};
   if (!CMDS.includes(cmd.type)) throw new HttpError(400, 'Unknown command');
+  if (cmd.args != null && typeof cmd.args !== 'object') throw new HttpError(400, 'Bad command');
+  const kid = await db.doc('devices/' + child).get();
+  if (!kid.exists) throw new HttpError(404, 'Not in your family');
+  // a phone that has been off for weeks: keep only the newest 30 waiting commands
+  if ((kid.data().cmds || []).length >= 30) await kid.ref.update({ cmds: (kid.data().cmds || []).slice(-29) });
   const clean = { id: crypto.randomBytes(6).toString('hex'), type: cmd.type, at: Date.now(), args: JSON.parse(JSON.stringify(cmd.args || {})) };
   if (JSON.stringify(clean).length > 2000) throw new HttpError(400, 'Too big');
   await db.doc('devices/' + child).update({ cmds: FV.arrayUnion(clean) });
-  if (cmd.type === 'rename') await db.doc('families/' + dev.familyId).update({ ['kids.' + child + '.name']: String(cmd.args.name || '').slice(0, 40) });
+  if (cmd.type === 'rename') await db.doc('families/' + dev.familyId).update({ ['kids.' + child + '.name']: String((cmd.args || {}).name || '').slice(0, 40) });
   return { ok: true, id: clean.id };
 }
 
@@ -481,13 +499,13 @@ async function adminApi(req, path, body) {
     return { list: snap.docs.map(d => devSummary(d.id, d.data(), cfg)) };
   }
   if (path === 'admin/device') {
-    const ref = db.doc('devices/' + String(body.id || ''));
+    const ref = db.doc('devices/' + idOf(body.id));
     const s = await ref.get();
     if (!s.exists) throw new HttpError(404, 'Not found');
     const d = s.data();
     const upd = {};
-    if (body.addDays) upd.adminUntil = L.extendBonus(cfg, d, d.firstUse || d.created, Number(body.addDays));
-    if (body.clearDays) upd.adminUntil = 0;
+    if (body.addDays) Object.assign(upd, L.giveDays(cfg, d, d.firstUse || d.created, body.addDays, 'admin', now));
+    if (body.clearDays) { upd.adminUntil = 0; upd.adminDays = 0; }
     if (typeof body.ban === 'boolean') upd.banned = body.ban;
     if (typeof body.note === 'string') upd.note = body.note.slice(0, 500);
     if (Object.keys(upd).length) { await ref.update(upd); await db.collection('adminlog').add({ who, id: s.id, upd, at: now }); }

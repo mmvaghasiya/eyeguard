@@ -111,21 +111,27 @@ public final class TimeRules {
         return System.currentTimeMillis() >= until;
     }
 
+    private String homePkg = "", dialerPkg = "";
+    private long systemAppsAt;
+
     /** Phone, home screen, messages for emergencies and Eye Safe Kids are never blocked. */
     private boolean alwaysAllowed(String pkg) {
         if (pkg == null || pkg.isEmpty() || pkg.equals(c.getPackageName())) return true;
         if (pkg.contains("dialer") || pkg.contains("telecom") || pkg.contains("incallui") || pkg.equals("com.android.systemui")
-                || pkg.contains("launcher") || pkg.contains("settings") || pkg.contains("deskclock") || pkg.contains("clock")) return true;
-        try {
-            android.content.pm.ResolveInfo home = c.getPackageManager().resolveActivity(
-                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
-            if (home != null && pkg.equals(home.activityInfo.packageName)) return true;
-            if (Build.VERSION.SDK_INT >= 23) {
+                || pkg.contains("launcher") || pkg.equals("com.android.settings") || pkg.endsWith(".settings")
+                || pkg.contains("deskclock") || pkg.contains("clockpackage") || pkg.endsWith(".clock") || pkg.endsWith(".alarm")) return true;
+        long now = System.currentTimeMillis();
+        if (now - systemAppsAt > 10 * 60_000L) {   // looked up every 10 minutes, not every second
+            systemAppsAt = now;
+            try {
+                android.content.pm.ResolveInfo home = c.getPackageManager().resolveActivity(
+                        new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
+                homePkg = home != null ? home.activityInfo.packageName : "";
                 android.telecom.TelecomManager tm = (android.telecom.TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
-                if (tm != null && pkg.equals(tm.getDefaultDialerPackage())) return true;
-            }
-        } catch (Exception ignored) {}
-        return false;
+                dialerPkg = tm != null && tm.getDefaultDialerPackage() != null ? tm.getDefaultDialerPackage() : "";
+            } catch (Exception ignored) {}
+        }
+        return pkg.equals(homePkg) || pkg.equals(dialerPkg);
     }
 
     /** Is this an app the rules apply to? Kids' apps when "chosen apps only", otherwise every app. */
@@ -144,6 +150,8 @@ public final class TimeRules {
         long now = System.currentTimeMillis();
         long dt = lastTick == 0 ? 0 : Math.min(5000, Math.max(0, now - lastTick));
         lastTick = now;
+        String day = today();
+        if (!day.equals(cleanedDay)) { cleanedDay = day; dropOldDays(day); }
         // any kids' app on screen counts, also in split screen, a pop-up window or picture-in-picture
         boolean kids = false;
         for (String pkg : onScreen) if (kidsApp(pkg)) { kids = true; break; }
@@ -168,6 +176,21 @@ public final class TimeRules {
         }
         hide();
         return false;
+    }
+
+    private String cleanedDay;
+
+    /** Extra minutes, "no limit today" and the 5-minute notes are kept per day: older days are removed. */
+    private void dropOldDays(String day) {
+        try {
+            SharedPreferences.Editor ed = null;
+            for (String k : sp.getAll().keySet())
+                if ((k.startsWith("extra_") || k.startsWith("nolimit_") || k.startsWith("warn5_")) && !k.contains("_" + day + "_")) {
+                    if (ed == null) ed = sp.edit();
+                    ed.remove(k);
+                }
+            if (ed != null) ed.apply();
+        } catch (Exception ignored) {}
     }
 
     /** Screen off / phone locked. */
@@ -280,9 +303,13 @@ public final class TimeRules {
                 PixelFormat.OPAQUE);
         if (Build.VERSION.SDK_INT >= 28)
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        // scrolls on small screens and in landscape, so the PIN keys are always reachable
+        android.widget.ScrollView sv = new android.widget.ScrollView(c);
+        sv.setFillViewport(true);
+        sv.addView(box, new android.widget.FrameLayout.LayoutParams(-1, -1));
         try {
-            wm.addView(box, lp);
-            view = box;
+            wm.addView(sv, lp);
+            view = sv;
         } catch (Exception e) {
             view = null;
             shownKey = null;
@@ -297,18 +324,18 @@ public final class TimeRules {
         else if (pin.length() < 8) pin.append(k);
         StringBuilder d = new StringBuilder();
         for (int i = 0; i < pin.length(); i++) d.append('•');
-        if (dots != null) dots.setText(d);
-        if (pin.length() >= 4 && st.checkPin(pin.toString())) check(bed, who);
+        if (dots != null) dots.setText(d);   // confirmed with ✓, so wrong guesses are counted
     }
 
     private void check(Boolean bed, String who) {
-        if (st.hasPin() && st.checkPin(pin.toString())) {
+        int r = st.hasPin() ? st.tryPin(pin.toString()) : 0;
+        if (r == 1) {
             pin.setLength(0);
             if (dots != null) dots.setText("");
             showGrants(bed, who);
             return;
         }
-        if (pin.length() > 0 && status != null) status.setText(L.t("Wrong PIN"));
+        if ((pin.length() > 0 || r < 0) && status != null) status.setText(Store.pinRefused(r));
         pin.setLength(0);
         if (dots != null) dots.setText("");
     }

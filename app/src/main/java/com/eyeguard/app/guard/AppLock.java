@@ -200,9 +200,13 @@ final class AppLock {
                 PixelFormat.OPAQUE);
         if (Build.VERSION.SDK_INT >= 28)
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        // scrolls on small screens and in landscape, so the PIN keys are always reachable
+        android.widget.ScrollView sv = new android.widget.ScrollView(c);
+        sv.setFillViewport(true);
+        sv.addView(box, new android.widget.FrameLayout.LayoutParams(-1, -1));
         try {
-            wm.addView(box, lp);
-            view = box;
+            wm.addView(sv, lp);
+            view = sv;
         } catch (Exception e) {
             view = null;
             shownPkg = null;
@@ -216,18 +220,18 @@ final class AppLock {
         else if (pin.length() < 8) pin.append(k);
         StringBuilder d = new StringBuilder();
         for (int i = 0; i < pin.length(); i++) d.append('•');
-        dots.setText(d);
-        if (pin.length() >= 4 && st.checkPin(pin.toString())) check();
+        dots.setText(d);   // confirmed with ✓, so wrong guesses are counted
     }
 
     private void check() {
-        if (st.hasPin() && st.checkPin(pin.toString())) {
+        int r = st.hasPin() ? st.tryPin(pin.toString()) : 0;
+        if (r == 1) {
             LockLog.add(c, shownPkg, shownName, L.t("Parent"), LockLog.PIN);
             open();
             return;
         }
-        if (pin.length() > 0) {
-            status.setText(L.t("Wrong PIN"));
+        if (pin.length() > 0 || r < 0) {
+            status.setText(Store.pinRefused(r));
             if (!wrongLogged) { wrongLogged = true; LockLog.add(c, shownPkg, shownName, "", LockLog.WRONG_PIN); }
         }
         pin.setLength(0);

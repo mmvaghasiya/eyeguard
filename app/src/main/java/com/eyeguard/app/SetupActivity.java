@@ -77,8 +77,13 @@ public final class SetupActivity extends Activity {
     private void next() {
         asked = false;
         pos = Math.min(steps.size() - 1, pos + 1);
+        // Steps passed over (already allowed, PIN already set) count as reached, so the funnel
+        // in the admin panel does not show a false drop at them.
         while (pos < steps.size() - 1 && ((isPerm(step()) && Perms.ok(this, step())) || (step() == PIN && st.hasPin())
-                || (step() == CHILD && st.usedBy == 2))) pos++;
+                || (step() == CHILD && st.usedBy == 2))) {
+            com.eyeguard.app.data.Cloud.event(this, "setup_" + stepName(step()));
+            pos++;
+        }
         com.eyeguard.app.data.Cloud.event(this, "setup_" + stepName(step()));
         build();
     }

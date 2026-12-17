@@ -162,3 +162,43 @@ test('setup steps and error reports reach the admin panel', async () => {
   assert.equal(e.status, 200, e.error);
   assert.ok(e.list.some(g => g.where === 'camera' && g.first.includes('boom')));
 });
+
+test('free launch period: referral days are saved for after launch, nothing can be bought', async () => {
+  await db.doc('config/app').set({ paymentsLive: false, launchAt: 0, referralMinDays: 1, referralDays: 30 });
+  const a = phone(), b = phone();
+  const ra = await call('status', a);
+  await call('status', b);
+  const rb = await call('referral', Object.assign({}, b, { code: ra.referral.code }));
+  assert.equal(rb.status, 200, rb.error);
+  assert.equal(rb.licence.kind, 'free');
+  assert.equal(rb.licence.trialDaysLeft, 60);                       // 30 trial + 30 saved
+  const order = await call('rzp/order', Object.assign({}, a, { plan: 'm1' }));
+  assert.equal(order.status, 400);
+  assert.match(order.error, /free/);
+  await db.doc('config/app').set({ paymentsLive: true, launchAt: Date.now(), referralMinDays: 3 });
+  const live = await call('status', b);
+  assert.equal(live.licence.kind, 'trial');
+  assert.ok(live.licence.until > Date.now() + 59 * 864e5);
+  await db.doc('config/app').set({ paymentsLive: false, launchAt: 0, referralMinDays: 3 });
+});
+
+test('bad input is refused, not crashing the server', async () => {
+  const p = phone();
+  await call('status', p);
+  for (const body of [{}, { did: 'x' }, { did: p.did, token: '' }, { did: p.did, token: p.token.slice(0, -1) + 'z' }])
+    assert.ok([400, 401].includes((await call('status', body)).status));
+  assert.equal((await call('referral', Object.assign({}, p, { code: 'ZZZZZZ' }))).status, 400);
+  assert.equal((await call('referral', Object.assign({}, p, { code: { $gt: '' } }))).status, 400);
+  assert.equal((await call('rzp/order', Object.assign({}, p, { plan: 'nope' }))).status, 400);
+  assert.equal((await call('family/join', Object.assign({}, p, { code: '000000' }))).status >= 400, true);
+  const big = await call('status', Object.assign({}, p, { events: Array(5000).fill('x'.repeat(300)) }));
+  assert.ok(big.status < 500, 'huge event list: ' + big.status);
+  const r = await fetch(BASE + '/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{not json' });
+  assert.ok(r.status < 500, 'broken JSON: ' + r.status);
+  assert.equal((await call('no/such/path', p)).status, 404);
+  const par = phone();
+  await call('status', par);
+  await call('family/code', par);
+  for (const child of ['__proto__', 'constructor', '', 'a/b'])
+    assert.ok([400, 404].includes((await call('family/cmd', Object.assign({}, par, { child, cmd: { type: 'pause' } }))).status), child);
+});

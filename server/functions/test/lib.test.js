@@ -55,3 +55,41 @@ test('codes and plans', () => {
   assert.equal(L.plan(cfg, 'esk_m12').months, 12);
   assert.equal(L.plan(cfg, 'm3').rupees, 27);
 });
+
+test('free days earned during the free launch period are kept for later', () => {
+  const off = L.config({ paymentsLive: false });
+  const dev = {};
+  Object.assign(dev, L.giveDays(off, dev, 0, 30, 'bonus'));
+  Object.assign(dev, L.giveDays(off, dev, 0, 30, 'bonus'));
+  Object.assign(dev, L.giveDays(off, dev, 0, 10, 'admin'));
+  assert.deepEqual(dev, { bonusDays: 60, adminDays: 10 });
+  assert.equal(L.licence(off, dev, 0).kind, 'free');
+  const launch = Date.UTC(2027, 0, 1);
+  const on = L.config({ paymentsLive: true, launchAt: launch });
+  const lic = L.licence(on, dev, Date.UTC(2026, 11, 1), launch + D);
+  assert.equal(lic.until, launch + 100 * D);          // 30 trial + 60 referral + 10 gift
+  assert.equal(lic.kind, 'trial');
+  assert.equal(lic.daysLeft, 99);
+  // after launch, a gift is a date again, after the time already owned
+  assert.deepEqual(L.giveDays(on, dev, Date.UTC(2026, 11, 1), 5, 'admin', launch + D), { adminUntil: launch + 105 * D });
+  assert.deepEqual(L.giveDays(on, dev, 0, -5, 'admin'), {});
+  assert.deepEqual(L.giveDays(on, dev, 0, 'abc', 'admin'), {});
+});
+
+test('plan months: end of month and leap year', () => {
+  assert.equal(new Date(L.addMonths(Date.UTC(2027, 0, 31), 1)).toISOString().slice(0, 10), '2027-02-28');
+  assert.equal(new Date(L.addMonths(Date.UTC(2028, 0, 31), 1)).toISOString().slice(0, 10), '2028-02-29');
+  assert.equal(new Date(L.addMonths(Date.UTC(2027, 10, 30), 3)).toISOString().slice(0, 10), '2028-02-29');
+  assert.equal(new Date(L.addMonths(Date.UTC(2027, 2, 15), 12)).toISOString().slice(0, 10), '2028-03-15');
+});
+
+test('India day key changes at midnight India time', () => {
+  assert.equal(L.dayKey(Date.UTC(2027, 0, 1, 18, 29)), '20270101');
+  assert.equal(L.dayKey(Date.UTC(2027, 0, 1, 18, 31)), '20270102');
+});
+
+test('prices per month go down with longer plans', () => {
+  const ps = L.config({}).plans;
+  for (let i = 1; i < ps.length; i++) assert.ok(ps[i].rupees / ps[i].months < ps[i - 1].rupees / ps[i - 1].months);
+  for (const p of ps) assert.ok(p.rupees >= 10);   // Play's lowest price in India
+});

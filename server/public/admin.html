@@ -21,6 +21,8 @@
   .tile b { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
   .tile span { color:var(--muted); font-size:13px; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
+  main, .card { overflow-x:auto; }   /* wide tables scroll inside the panel on phones */
+  td { overflow-wrap:anywhere; }
   th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--muted); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:.03em; }
   td.num { font-variant-numeric:tabular-nums; }
@@ -176,12 +178,13 @@ async function referrals() {
 }
 
 const STEP_NAMES = { setup_language: 'Chose language', setup_welcome: 'Saw welcome', setup_questions: 'Quick questions', setup_consent: 'Parent consent',
-  setup_perm0: 'Camera allowed', setup_perm1: 'Draw over apps allowed', setup_perm2: 'Usage access allowed', setup_perm3: 'Notifications',
+  setup_perm0: 'Camera step', setup_perm1: 'Draw over apps step', setup_perm7: 'Usage access step', setup_perm2: 'Notifications step',
+  setup_perm3: 'Accessibility step', setup_perm4: 'Device admin step', setup_perm5: 'Battery step', setup_perm6: 'Updates step',
   setup_pin: 'Parent PIN step', setup_child: 'Add child step', setup_done: 'Reached the last step', protection_on: 'Protection turned on' };
 
 async function health(days = 30) {
   const [f, e] = await Promise.all([api('admin/funnel', { days }), api('admin/errors')]);
-  const order = ['setup_welcome', 'setup_questions', 'setup_consent', 'setup_perm0', 'setup_perm1', 'setup_perm2', 'setup_pin', 'setup_child', 'setup_done', 'protection_on'];
+  const order = ['setup_welcome', 'setup_questions', 'setup_consent', 'setup_perm0', 'setup_perm1', 'setup_perm7', 'setup_pin', 'setup_child', 'setup_done', 'protection_on'];
   const max = Math.max(1, f.installs, ...order.map(k => f.events[k] || 0));
   const row = (label, n) => `<tr><td>${esc(label)}</td><td class="num">${n}</td><td style="width:50%"><div style="background:var(--pri);height:12px;border-radius:6px;width:${Math.round(n / max * 100)}%"></div></td><td class="num muted">${f.installs ? Math.round(n / f.installs * 100) + '%' : ''}</td></tr>`;
   const other = Object.entries(f.events).filter(([k]) => !order.includes(k)).sort((a, b) => b[1] - a[1]);

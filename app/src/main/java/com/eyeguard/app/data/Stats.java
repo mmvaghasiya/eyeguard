@@ -25,8 +25,23 @@ public final class Stats {
 
     private static String dayKey() { return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()); }
 
+    /** Start of tomorrow (local time): checked instead of formatting a date on every frame. */
+    private long nextDayAt;
+
+    private static long tomorrowStart() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        k.set(java.util.Calendar.MINUTE, 0);
+        k.set(java.util.Calendar.SECOND, 0);
+        k.set(java.util.Calendar.MILLISECOND, 0);
+        k.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        return k.getTimeInMillis();
+    }
+
     private synchronized void load() {
         day = dayKey();
+        nextDayAt = tomorrowStart();
+        prune();
         today.clear();
         try {
             JSONObject o = new JSONObject(sp.getString("stats_" + day, "{}"));
@@ -41,7 +56,8 @@ public final class Stats {
     }
 
     private long[] row(String id) {
-        if (!dayKey().equals(day)) { flush(); load(); }
+        long now = System.currentTimeMillis();
+        if ((now >= nextDayAt || now < nextDayAt - 25 * 3600_000L) && !dayKey().equals(day)) { flush(); load(); }
         long[] r = today.get(id);
         if (r == null) { r = new long[4]; today.put(id, r); }
         return r;
@@ -89,6 +105,22 @@ public final class Stats {
             cal.add(java.util.Calendar.DAY_OF_MONTH, -1);
         }
         return sum;
+    }
+
+    /** Keeps 60 days of numbers; older days are removed so the settings file stays small. */
+    private void prune() {
+        try {
+            java.util.Calendar k = java.util.Calendar.getInstance();
+            k.add(java.util.Calendar.DAY_OF_MONTH, -60);
+            String oldest = new SimpleDateFormat("yyyyMMdd", Locale.US).format(k.getTime());
+            SharedPreferences.Editor ed = null;
+            for (String key : sp.getAll().keySet())
+                if (key.startsWith("stats_") && key.length() == 14 && key.substring(6).compareTo(oldest) < 0) {
+                    if (ed == null) ed = sp.edit();
+                    ed.remove(key);
+                }
+            if (ed != null) ed.apply();
+        } catch (Exception ignored) {}
     }
 
     public static String minutes(long ms) {

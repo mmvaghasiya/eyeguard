@@ -367,6 +367,30 @@ public final class Store {
 
     public boolean checkPin(String pin) { return hash(pin).equals(pinHash); }
 
+    // Wrong PIN tries are counted together on every PIN screen (App Lock, time's up, pause, the app),
+    // so a child can't guess the PIN by moving between them. 5 wrong: wait 30 s, then 1, 2, 4 ... 10 min.
+    private static int pinWrong;
+    private static long pinLockedUntil;
+
+    /** 1 = right PIN, 0 = wrong, -1 = too many wrong tries: wait {@link #pinWaitSec()} seconds. */
+    public int tryPin(String pin) {
+        long now = SystemClock.elapsedRealtime();
+        if (now < pinLockedUntil) return -1;
+        if (pin != null && !pin.isEmpty() && checkPin(pin)) { pinWrong = 0; return 1; }
+        if (pin == null || pin.isEmpty()) return 0;
+        pinWrong++;
+        if (pinWrong % 5 == 0) pinLockedUntil = now + Math.min(600_000L, 30_000L << Math.min(5, pinWrong / 5 - 1));
+        return 0;
+    }
+
+    public static long pinWaitSec() { return Math.max(0, (pinLockedUntil - SystemClock.elapsedRealtime() + 999) / 1000); }
+
+    /** The message for a refused PIN. */
+    public static String pinRefused(int result) {
+        return result < 0 ? com.eyeguard.app.L.f("Too many wrong tries. Try again in %d seconds.", pinWaitSec())
+                : com.eyeguard.app.L.t("Wrong PIN");
+    }
+
     public void setPin(String pin) { pinHash = pin == null || pin.isEmpty() ? "" : hash(pin); save(); }
 
     public static void parentUnlocked(long ms) { parentUntil = SystemClock.elapsedRealtime() + ms; }

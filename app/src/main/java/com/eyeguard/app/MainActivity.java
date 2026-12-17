@@ -418,8 +418,9 @@ public final class MainActivity extends Activity {
 
     private void askPin() {
         Ui.askText(this, "Parent PIN", "", true, pin -> {
-            if (st.checkPin(pin)) { Store.parentUnlocked(10 * 60 * 1000L); build(); }
-            else Toast.makeText(this, L.t("Wrong PIN"), Toast.LENGTH_SHORT).show();
+            int r = st.tryPin(pin);
+            if (r == 1) { Store.parentUnlocked(10 * 60 * 1000L); build(); }
+            else Toast.makeText(this, Store.pinRefused(r), Toast.LENGTH_SHORT).show();
         });
     }
 

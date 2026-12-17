@@ -134,10 +134,16 @@ public final class Cloud {
     }
 
     /** The server's last answer (licence, referral, family, plans), or null before the first contact. */
-    public static JSONObject last(Context c) {
+    private static String lastRaw;
+    private static JSONObject lastParsed;
+
+    /** Read about once a second by the licence check, so the parsed answer is kept until it changes. */
+    public static synchronized JSONObject last(Context c) {
         try {
             String s = sp(c).getString("last", null);
-            return s == null ? null : new JSONObject(s);
+            if (s == null) return null;
+            if (!s.equals(lastRaw)) { lastParsed = new JSONObject(s); lastRaw = s; }
+            return lastParsed;
         } catch (Exception e) { return null; }
     }
 
