@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: cd functions && npm ci --no-audit --no-fund && npm test
@@ -43,7 +43,7 @@ jobs:
         run: if [ -n "$SA" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "::notice::Add the FIREBASE_SERVICE_ACCOUNT secret to deploy the server."; fi
       - uses: actions/setup-node@v4
         if: steps.ready.outputs.go
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - name: Deploy
         if: steps.ready.outputs.go
         run: |

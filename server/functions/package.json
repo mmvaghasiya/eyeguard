@@ -2,7 +2,7 @@
   "name": "eye-safe-kids-server",
   "private": true,
   "main": "index.js",
-  "engines": { "node": "20" },
+  "engines": { "node": "22" },
   "scripts": { "test": "node --test test/*.test.js",
     "itest": "node --test --test-concurrency=1 itest/*.itest.js" },
   "dependencies": {
