@@ -381,6 +381,7 @@ public final class SetupActivity extends Activity {
     }
 
     @Override
+    @android.annotation.SuppressLint("GestureBackNavigation")   // Android 13+ uses the OnBackInvokedCallback above
     public void onBackPressed() {
         if (pos > 0) { pos--; asked = false; build(); } else super.onBackPressed();
     }
