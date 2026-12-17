@@ -184,6 +184,8 @@ public final class Updater {
         }
     }
 
+    // Only the APK edition installs updates; it declares ENFORCE_UPDATE_OWNERSHIP (the Play edition never gets here).
+    @android.annotation.SuppressLint("MissingPermission")
     private static void install(Context c, File apk, boolean silent) throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
