@@ -797,6 +797,6 @@
 "Server error ": "ความผิดพลาดของเซอร์เวอร์ ",
 "Today %1$s · %2$d min left": "วัน นี้ %1$s · %2$d นาทีซ้าย",
 "Today %s in kids' apps": "วัน นี้ %s ในแอพเด็ก",
-"Too many wrong tries. Try again in %d seconds.": "ลองอีกรอบ %d วินาที",
+"Too many wrong tries. Try again in %d seconds.": "ลองผิดหลายครั้งเกินไป ลองอีกครั้งใน %d วินาที",
 "family command": "กองบัญชาการครอบครัว"
 }

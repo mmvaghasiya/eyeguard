@@ -797,6 +797,6 @@
 "Server error ": "서버 오류 ",
 "Today %1$s · %2$d min left": "오늘날 %1$s · %2$d 미니 왼쪽",
 "Today %s in kids' apps": "오늘날 %s 어린이 앱에서",
-"Too many wrong tries. Try again in %d seconds.": "너무 많은 잘못된 시도, 다시 시도 %d 초.",
+"Too many wrong tries. Try again in %d seconds.": "잘못된 시도가 너무 많습니다. %d초 후에 다시 시도하세요.",
 "family command": "가족 명령"
 }

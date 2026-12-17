@@ -797,6 +797,6 @@
 "Server error ": "伺服器錯誤 ",
 "Today %1$s · %2$d min left": "今天 %1$s · %2$d 分鐘左",
 "Today %s in kids' apps": "今天 %s 在兒童的應用程式中",
-"Too many wrong tries. Try again in %d seconds.": "太多錯誤的嘗試. %d 這樣的情況,",
+"Too many wrong tries. Try again in %d seconds.": "錯誤次數過多，請在 %d 秒後重試。",
 "family command": "家庭指令"
 }

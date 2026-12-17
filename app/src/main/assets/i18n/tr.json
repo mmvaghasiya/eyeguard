@@ -797,6 +797,6 @@
 "Server error ": "Sunucu hatası ",
 "Today %1$s · %2$d min left": "Bugün %1$s · %2$d sol dakika",
 "Today %s in kids' apps": "Bugün %s Çocuk uygulamalarında",
-"Too many wrong tries. Try again in %d seconds.": "Çok fazla yanlış deneme. %d - Bir saniye.",
+"Too many wrong tries. Try again in %d seconds.": "Çok fazla hatalı deneme. %d saniye sonra tekrar deneyin.",
 "family command": "Aile komutanlığı"
 }

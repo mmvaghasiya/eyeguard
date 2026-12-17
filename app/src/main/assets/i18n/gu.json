@@ -797,6 +797,6 @@
 "Server error ": "સર્વર ભૂલ ",
 "Today %1$s · %2$d min left": "આજે %1$s · %2$d મિનિટ ડાબી",
 "Today %s in kids' apps": "આજે %s બાળકોની એપ્લિકેશન્સમાં",
-"Too many wrong tries. Try again in %d seconds.": "ઘણા બધા ખોટા પ્રયાસો. ફરીથી પ્રયાસ કરો %d સેકન્ડ.",
+"Too many wrong tries. Try again in %d seconds.": "ઘણા બધા ખોટા પ્રયાસો. %d સેકન્ડ પછી ફરી પ્રયાસ કરો.",
 "family command": "કુટુંબ આદેશ"
 }

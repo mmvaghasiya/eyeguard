@@ -797,6 +797,6 @@
 "Server error ": "सर्व्हर त्रुटी ",
 "Today %1$s · %2$d min left": "आज %1$s · %2$d मिनिट डावीकडे",
 "Today %s in kids' apps": "आज %s मुलांच्या अॅप्समध्ये",
-"Too many wrong tries. Try again in %d seconds.": "खूप चुकीचे प्रयत्न. पुन्हा प्रयत्न करा. %d सेकंद.",
+"Too many wrong tries. Try again in %d seconds.": "खूप चुकीचे प्रयत्न. %d सेकंदांनी पुन्हा प्रयत्न करा.",
 "family command": "कौटुंबिक आदेश"
 }

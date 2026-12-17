@@ -797,6 +797,6 @@
 "Server error ": "lỗi máy chủ ",
 "Today %1$s · %2$d min left": "Ngày nay %1$s · %2$d min trái",
 "Today %s in kids' apps": "Ngày nay %s trong các ứng dụng của trẻ em",
-"Too many wrong tries. Try again in %d seconds.": "Quá nhiều lần sai lầm. %d Lần thứ hai.",
+"Too many wrong tries. Try again in %d seconds.": "Sai quá nhiều lần. Hãy thử lại sau %d giây.",
 "family command": "Bộ chỉ huy gia đình"
 }

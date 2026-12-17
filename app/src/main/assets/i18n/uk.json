@@ -797,6 +797,6 @@
 "Server error ": "Помилка сервера ",
 "Today %1$s · %2$d min left": "Сьогодні %1$s · %2$d минуло ліво",
 "Today %s in kids' apps": "Сьогодні %s у дитячих додатках",
-"Too many wrong tries. Try again in %d seconds.": "Слишком багато помилкових спроб. %d Вторинки.",
+"Too many wrong tries. Try again in %d seconds.": "Забагато невдалих спроб. Спробуйте знову через %d с.",
 "family command": "сімейний командування"
 }

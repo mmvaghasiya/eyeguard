@@ -797,6 +797,6 @@
 "Server error ": "サーバーエラー ",
 "Today %1$s · %2$d min left": "今日 %1$s · %2$d 左の分",
 "Today %s in kids' apps": "今日 %s 子供のアプリで",
-"Too many wrong tries. Try again in %d seconds.": "失敗した試みはたくさんだ %d 2秒で",
+"Too many wrong tries. Try again in %d seconds.": "間違いが多すぎます。%d 秒後にもう一度お試しください。",
 "family command": "家族の指揮"
 }

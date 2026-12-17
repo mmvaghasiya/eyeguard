@@ -797,6 +797,6 @@
 "Server error ": "Erreur de serveur ",
 "Today %1$s · %2$d min left": "Aujourd'hui %1$s · %2$d min à gauche",
 "Today %s in kids' apps": "Aujourd'hui %s dans les applications pour enfants",
-"Too many wrong tries. Try again in %d seconds.": "Trop de mauvaises tentatives. %d Deux secondes.",
+"Too many wrong tries. Try again in %d seconds.": "Trop de tentatives incorrectes. Réessayez dans %d secondes.",
 "family command": "commandement de la famille"
 }

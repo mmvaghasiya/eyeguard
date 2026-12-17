@@ -797,6 +797,6 @@
 "Server error ": "Serverfout ",
 "Today %1$s · %2$d min left": "Vandaag de dag %1$s · %2$d min links",
 "Today %s in kids' apps": "Vandaag de dag %s in apps voor kinderen",
-"Too many wrong tries. Try again in %d seconds.": "Te veel verkeerde pogingen. %d Sekondes.",
+"Too many wrong tries. Try again in %d seconds.": "Te veel foute pogingen. Probeer het over %d seconden opnieuw.",
 "family command": "gezinsbevel"
 }

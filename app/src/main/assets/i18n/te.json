@@ -797,6 +797,6 @@
 "Server error ": "సర్వర్ లోపం ",
 "Today %1$s · %2$d min left": "నేడు %1$s · %2$d నిమిషం ఎడమ",
 "Today %s in kids' apps": "నేడు %s పిల్లల అనువర్తనాల్లో",
-"Too many wrong tries. Try again in %d seconds.": "చాలా తప్పు ప్రయత్నాలు. మళ్ళీ ప్రయత్నించండి %d సెకన్లు.",
+"Too many wrong tries. Try again in %d seconds.": "చాలా తప్పు ప్రయత్నాలు. %d సెకన్ల తర్వాత మళ్ళీ ప్రయత్నించండి.",
 "family command": "కుటుంబ ఆదేశం"
 }

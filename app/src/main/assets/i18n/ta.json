@@ -797,6 +797,6 @@
 "Server error ": "சேவையக பிழை ",
 "Today %1$s · %2$d min left": "இன்று %1$s · %2$d நிமிடம் இடது",
 "Today %s in kids' apps": "இன்று %s குழந்தைகளின் பயன்பாடுகளில்",
-"Too many wrong tries. Try again in %d seconds.": "பல தவறான முயற்சிகள். மீண்டும் முயற்சி %d வினாடிகள்.",
+"Too many wrong tries. Try again in %d seconds.": "பல முறை தவறான முயற்சிகள். %d விநாடிகளில் மீண்டும் முயலவும்.",
 "family command": "குடும்ப கட்டளை"
 }

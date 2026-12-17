@@ -797,6 +797,6 @@
 "Server error ": "সার্ভার ত্রুটি ",
 "Today %1$s · %2$d min left": "আজ %1$s · %2$d মিনিট বাম",
 "Today %s in kids' apps": "আজ %s শিশুদের অ্যাপ্লিকেশনে",
-"Too many wrong tries. Try again in %d seconds.": "অনেক ভুল চেষ্টা। আবার চেষ্টা করুন %d সেকেন্ড।",
+"Too many wrong tries. Try again in %d seconds.": "অনেকবার ভুল চেষ্টা হয়েছে। %d সেকেন্ড পরে আবার চেষ্টা করুন।",
 "family command": "পারিবারিক কমান্ড"
 }
