@@ -22,7 +22,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - name: Android SDK on this machine
+        run: |
+          for d in "$HOME/android-sdk" "$HOME/Android/Sdk"; do
+            if [ -d "$d/build-tools" ]; then echo "ANDROID_HOME=$d" >> "$GITHUB_ENV"; echo "ANDROID_SDK_ROOT=$d" >> "$GITHUB_ENV"; echo "Using $d"; exit 0; fi
+          done
+          echo "::error::No Android SDK found on the runner (expected ~/android-sdk)"; exit 1
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
