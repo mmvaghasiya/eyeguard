@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   vitals:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, eyesafekids]
     env:
       PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
       GH_TOKEN: ${{ github.token }}
@@ -21,7 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Read Play crash reports
         run: |
-          pip install --quiet google-auth requests
+          source tools/runner_env.sh
+          need google-auth requests
           python tools/play_vitals.py > report.md
           cat report.md
       - name: Errors reported by phones -> GitHub issues (when the server is set up)

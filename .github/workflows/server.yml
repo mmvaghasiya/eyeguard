@@ -11,7 +11,7 @@ concurrency: { group: server, cancel-in-progress: false }
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, eyesafekids]
     defaults: { run: { working-directory: server } }
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +29,7 @@ jobs:
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, eyesafekids]
     defaults: { run: { working-directory: server } }
     env:
       SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

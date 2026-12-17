@@ -13,6 +13,9 @@ existing_path = f"app/src/main/assets/i18n/{app_code}.json"
 have = json.load(open(existing_path, encoding="utf-8")) if os.path.exists(existing_path) else {}
 todo = [s for s in en if s not in have]
 print(app_code, "existing", len(have), "to translate", len(todo), flush=True)
+if not todo:   # nothing new: no need to load the model
+    json.dump({k: have[k] for k in en if k in have}, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    sys.exit(0)
 
 # split into protected pieces and translatable text
 SEP = re.compile(r"(%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdf]|\n|[•·—–…→←✓✔⌫✋⚠️⭐🔒🔓🔐🙂🔢📱📏⏱️🌙🧭✨🛡️⏸️🔑👀🙈💡📋🏦🛒💬⚙️🧒✅⛔❗\U0001F300-\U0001FAFF☀-➿]+|\(\d+\)|(?<![A-Za-z])\d+(?:\.\d+)?\s?(?:ft|cm|s|min|h|%)?(?![A-Za-z0-9]))")
