@@ -16,4 +16,4 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" ~/Android/Sdk ~/android-sdk ~/.android/sdk /opt/android-sdk /usr/lib/android-sdk; do
             [ -n "$d" ] && [ -d "$d" ] && { echo "SDK dir: $d"; ls "$d"; ls "$d/licenses" 2>/dev/null; ls "$d/platforms" "$d/build-tools" 2>/dev/null; }
-          done
+          done; true
