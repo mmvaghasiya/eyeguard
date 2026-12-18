@@ -93,9 +93,9 @@ jobs:
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then exit 0; fi
-          git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" /tmp/rel
-          cp play/privacy-policy.md play/terms-of-use.md /tmp/rel/
-          cd /tmp/rel
+          git clone -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" "$RUNNER_TEMP"/rel
+          cp play/privacy-policy.md play/terms-of-use.md "$RUNNER_TEMP"/rel/
+          cd "$RUNNER_TEMP"/rel
           git -c user.name=ci -c user.email=ci@localhost add privacy-policy.md terms-of-use.md
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Update privacy policy and terms" || exit 0
           git push -q origin HEAD
@@ -104,8 +104,8 @@ jobs:
           TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then exit 0; fi
-          mkdir /tmp/store && cp EyeSafeKids-play.aab play/icon-512.png play/feature-graphic.png play/screenshots/*.jpg version.json /tmp/store/
-          cd /tmp/store && git init -q -b store
+          mkdir "$RUNNER_TEMP"/store && cp EyeSafeKids-play.aab play/icon-512.png play/feature-graphic.png play/screenshots/*.jpg version.json "$RUNNER_TEMP"/store/
+          cd "$RUNNER_TEMP"/store && git init -q -b store
           git -c user.name=ci -c user.email=ci@localhost add .
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Store files 3.${VC}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/eyeguard-releases" store
@@ -123,8 +123,8 @@ jobs:
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
       - name: Keep a copy on the apk branch
         run: |
-          mkdir /tmp/apk && cp EyeGuard.apk EyeSafeKids-play.aab version.json /tmp/apk/
-          cd /tmp/apk && git init -q -b apk
+          mkdir "$RUNNER_TEMP"/apk && cp EyeGuard.apk EyeSafeKids-play.aab version.json "$RUNNER_TEMP"/apk/
+          cd "$RUNNER_TEMP"/apk && git init -q -b apk
           git -c user.name=ci -c user.email=ci@localhost add .
           git -c user.name=ci -c user.email=ci@localhost commit -qm "APK 2.${VC} from ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
