@@ -209,6 +209,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
         if (sensors != null) try { sensors.unregisterListener(coverSensors); } catch (Exception ignored) {}
         stopCamWatch();
         hideOverlay();
+        gentleUntil = 0;
+        hideGentle();
         if (tts != null) try { tts.shutdown(); } catch (Exception ignored) {}
         if (store != null) store.stats.flush();
         super.onDestroy();
@@ -286,7 +288,14 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private void watchdog() {
         long now = SystemClock.elapsedRealtime();
         boolean stale = now - lastFrameAt > 5000;
-        if ((overlay != null || state != NONE) && (stale || camera == null || !camera.isRunning())) resetAll();
+        // The "move back" countdown never stays on its own: it is removed if it was cancelled (a late
+        // message from the camera could show it again), or if no picture has counted it down for 2 s.
+        if (gentleView != null && (gentleUntil == 0 || now > gentleUntil + 2000)) {
+            if (gentleUntil != 0) com.eyeguard.app.data.ErrorLog.record("gentle warning", new IllegalStateException("countdown stalled, removed"));
+            gentleUntil = 0;
+            hideGentle();
+        }
+        if ((overlay != null || state != NONE || gentleView != null) && (stale || camera == null || !camera.isRunning())) resetAll();
         else if (camera != null && camera.isRunning() && now - cameraStartedAt > 8000 && stale) resetAll();
     }
 
@@ -574,7 +583,11 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     float within = 1f - 0.1f * darkness;
                     boolean sure = (closeStreak >= need && r.worstRatio < within)
                             || (darkness < 0.3f && store.sensitivity >= 2 && r.worstRatio < 0.8f);
-                    if (sure) {
+                    if (gentleUntil > 0 && !sure) {
+                        // countdown already running: keep counting while the face is still too close
+                        if (now >= gentleUntil) { gentleUntil = 0; lastGentleAt = now; main.post(this::hideGentle); startBlock(CLOSE, r.worst.rules, r.worst.who, now, r); }
+                        else { final int left = (int) ((gentleUntil - now + 999) / 1000); main.post(() -> updateGentle(left)); }
+                    } else if (sure) {
                         // Gentle first warning: a 3-second "move back" countdown on a dimmed screen. Moving
                         // back in time cancels it; otherwise the screen goes dark. Not repeated within 2 min.
                         if (store.gentleFirst && now - lastGentleAt > 120_000L) {
@@ -585,7 +598,8 @@ public final class GuardService extends Service implements FrontCamera.Listener 
                     }
                 } else {
                     closeStreak = 0;
-                    if (gentleUntil > 0 && !faces.isEmpty()) { gentleUntil = 0; lastGentleAt = now; main.post(this::hideGentle); }  // moved back in time
+                    // moved back in time, or the face left the picture: the countdown stops and goes away
+                    if (gentleUntil > 0) { gentleUntil = 0; if (!faces.isEmpty()) lastGentleAt = now; main.post(this::hideGentle); }
                     if (store.strict && faces.isEmpty() && nearFrames >= 2 && lastNearRules != null && now - lastNearAt < 1500) {
                         // A face that was at the edge of "too close" slipped out of view (moved even closer,
                         // or the phone was tilted away from it): keep the eyes protected.
@@ -737,7 +751,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     private TextView gentleCount;
 
     private void showGentle() {
-        if (gentleView != null || !Settings.canDrawOverlays(this)) return;
+        if (gentleUntil == 0 || gentleView != null || !Settings.canDrawOverlays(this)) return;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
@@ -757,6 +771,7 @@ public final class GuardService extends Service implements FrontCamera.Listener 
     }
 
     private void updateGentle(int left) {
+        if (gentleUntil == 0) { hideGentle(); return; }   // cancelled meanwhile
         if (gentleView == null) showGentle();
         if (gentleCount != null) gentleCount.setText(String.valueOf(Math.max(1, left)));
     }
